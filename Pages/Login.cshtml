@@ -1,0 +1,21 @@
+@page
+@model LoginModel
+@{
+    ViewData["Title"] = "Σύνδεση";
+}
+<div class="card narrow login">
+    <h1>Σύνδεση</h1>
+    <form method="post">
+        <label>Όνομα χρήστη
+            <input asp-for="Username" autocomplete="username" autofocus required />
+        </label>
+        <label>Κωδικός
+            <input asp-for="Password" type="password" autocomplete="current-password" required />
+        </label>
+        @if (Model.Error is not null)
+        {
+            <p class="error-text">@Model.Error</p>
+        }
+        <button type="submit" class="primary wide">Σύνδεση</button>
+    </form>
+</div>

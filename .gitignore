@@ -1,0 +1,10 @@
+bin/
+obj/
+publish/
+App_Data/
+.vs/
+.vscode/
+*.user
+*.suo
+.playwright-mcp/
+logs/

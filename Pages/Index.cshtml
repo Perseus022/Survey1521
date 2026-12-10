@@ -1,0 +1,4 @@
+@page
+@{
+    Response.Redirect(User.IsInRole(Roles.Manager) ? "/Dashboard" : "/Interview");
+}

@@ -1,0 +1,52 @@
+﻿@page
+@model ResultsModel
+@{
+    ViewData["Title"] = "Αποτελέσματα";
+    var el = System.Globalization.CultureInfo.GetCultureInfo("el-GR");
+    var inv = System.Globalization.CultureInfo.InvariantCulture;
+}
+
+<div class="page-head">
+    <h1>Αποτελέσματα ανά ερώτηση</h1>
+    <div class="muted">
+        Βάση: @Model.Completed.ToString("N0", el) ολοκληρωμένες συνεντεύξεις. Τα ποσοστά υπολογίζονται επί όσων απάντησαν την κάθε ερώτηση.
+        Στις ερωτήσεις πολλαπλής επιλογής το άθροισμα μπορεί να ξεπερνά το 100%.
+    </div>
+    <div class="actions">
+        <a class="button secondary" href="/export/data.csv">Εξαγωγή δεδομένων (CSV)</a>
+        <a class="button secondary" href="/export/codebook.csv">Κωδικολόγιο (CSV)</a>
+    </div>
+</div>
+
+@foreach (var (sectionTitle, tables) in Model.Sections)
+{
+    <h2 class="section-title">@sectionTitle</h2>
+    <div class="results-grid">
+        @foreach (var t in tables)
+        {
+            <section class="card result">
+                <h3><span class="q-label">@t.Label</span> @t.Text</h3>
+                <div class="muted small">Απάντησαν: @t.Base.ToString("N0", el)@(t.Multi ? " · πολλαπλή επιλογή" : "")</div>
+                @if (t.Rows.Count == 0)
+                {
+                    <p class="muted">Ανοιχτή ερώτηση – τα κείμενα περιλαμβάνονται στην εξαγωγή δεδομένων.</p>
+                }
+                else
+                {
+                    <table class="bars">
+                        <tbody>
+                            @foreach (var r in t.Rows)
+                            {
+                                <tr title="@r.Label · @r.Count.ToString("N0", el) (@r.Percent.ToString("0.0", el)%)">
+                                    <td class="label">@r.Label</td>
+                                    <td class="bar-col"><div class="bar-cell"><span class="bar" style="width:@r.Percent.ToString("0.##", inv)%"></span><span class="bar-value">@r.Percent.ToString("0.0", el)%</span></div></td>
+                                    <td class="num muted">@r.Count.ToString("N0", el)</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                }
+            </section>
+        }
+    </div>
+}

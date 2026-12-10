@@ -1,0 +1,69 @@
+@page
+@model UsersModel
+@{
+    ViewData["Title"] = "Χρήστες";
+}
+
+<div class="page-head">
+    <h1>Χρήστες</h1>
+    <div class="muted">Συνεντευκτές (Agent) καταχωρούν συνεντεύξεις. Υπεύθυνοι (Manager) βλέπουν την πρόοδο, τα αποτελέσματα και διαχειρίζονται χρήστες.</div>
+</div>
+
+@if (Model.Message is not null)
+{
+    <div class="flash ok">@Model.Message</div>
+}
+@if (Model.Error is not null)
+{
+    <div class="flash error">@Model.Error</div>
+}
+
+<section class="card">
+    <h2>Νέος χρήστης</h2>
+    <form method="post" asp-page-handler="Create" class="inline-form">
+        <label>Όνομα χρήστη <input asp-for="NewUsername" required pattern="[a-zA-Z0-9._\-]{2,50}" placeholder="π.χ. agent01" /></label>
+        <label>Ονοματεπώνυμο <input asp-for="NewDisplayName" required /></label>
+        <label>Ρόλος
+            <select asp-for="NewRole">
+                <option value="@Roles.Agent">Συνεντευκτής (Agent)</option>
+                <option value="@Roles.Manager">Υπεύθυνος (Manager)</option>
+            </select>
+        </label>
+        <label>Κωδικός <input asp-for="NewPassword" type="text" required minlength="8" autocomplete="off" /></label>
+        <button type="submit" class="primary">Δημιουργία</button>
+    </form>
+</section>
+
+<section class="card">
+    <h2>Λογαριασμοί (@Model.Users.Count)</h2>
+    <table class="data">
+        <thead>
+            <tr><th>Χρήστης</th><th>Ονοματεπώνυμο</th><th>Ρόλος</th><th>Κατάσταση</th><th>Νέος κωδικός</th><th></th></tr>
+        </thead>
+        <tbody>
+            @foreach (var u in Model.Users)
+            {
+                <tr class="@(u.IsActive ? "" : "inactive")">
+                    <td>@u.Username</td>
+                    <td>@u.DisplayName</td>
+                    <td>@(u.Role == Roles.Manager ? "Υπεύθυνος" : "Συνεντευκτής")</td>
+                    <td>@(u.IsActive ? "Ενεργός" : "Ανενεργός")</td>
+                    <td>
+                        <form method="post" asp-page-handler="ResetPassword" asp-route-id="@u.Id" class="row-form">
+                            <input name="password" type="text" minlength="8" required autocomplete="off" placeholder="τουλάχιστον 8 χαρακτήρες" aria-label="Νέος κωδικός για @u.Username" />
+                            <button type="submit" class="secondary small">Αλλαγή</button>
+                        </form>
+                    </td>
+                    <td>
+                        @if (u.Id != Model.CurrentUserId)
+                        {
+                            <form method="post" asp-page-handler="ToggleActive" asp-route-id="@u.Id">
+                                <button type="submit" class="secondary small">@(u.IsActive ? "Απενεργοποίηση" : "Ενεργοποίηση")</button>
+                            </form>
+                        }
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+</section>

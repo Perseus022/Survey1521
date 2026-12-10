@@ -1,0 +1,113 @@
+﻿@page
+@model InterviewModel
+@inject Microsoft.AspNetCore.Antiforgery.IAntiforgery Antiforgery
+@{
+    ViewData["Title"] = "Συνέντευξη";
+    ViewData["BodyClass"] = "interview-page";
+    var token = Antiforgery.GetAndStoreTokens(HttpContext).RequestToken;
+}
+
+<div class="status-bar">
+    <div>
+        <strong>Σήμερα:</strong>
+        <span id="today-completed">@Model.TodayCompleted</span> ολοκληρωμένες ·
+        <span id="today-screened">@Model.TodayScreenedOut</span> μη επιλέξιμοι
+    </div>
+    <button type="button" id="btn-clear" class="secondary">Καθαρισμός φόρμας</button>
+</div>
+
+<div id="flash" class="flash" role="status" aria-live="polite" hidden></div>
+
+<form id="interview" novalidate data-token="@token">
+    <div class="card intro">
+        <div class="q-instr">Διαβάστε:</div>
+        <p>@Questionnaire.Introduction</p>
+    </div>
+
+    @foreach (var sec in Questionnaire.Sections)
+    {
+        var isScreener = sec.Questions.Any(q => q.Variable == Questionnaire.ScreenerVariable);
+        <section class="card section" data-screener="@(isScreener ? "true" : "false")">
+            <h2>@sec.Title</h2>
+            @foreach (var q in sec.Questions)
+            {
+                <div class="q" id="q-@q.Variable" data-var="@q.Variable" data-type="@q.Type" data-label="@q.Label"
+                     data-required="@(q.Required ? "true" : "false")"
+                     data-show-var="@q.Condition?.Variable" data-show-values="@(q.Condition is null ? "" : string.Join(",", q.Condition.Values))">
+                    <div class="q-head">
+                        <span class="q-label">@q.Label</span>
+                        <span class="q-text">@q.Text</span>
+                    </div>
+                    @if (q.Instruction is not null)
+                    {
+                        <div class="q-instr">@q.Instruction</div>
+                    }
+
+                    @switch (q.Type)
+                    {
+                        case QuestionType.Single:
+                        case QuestionType.Multi:
+                            var inputType = q.Type == QuestionType.Multi ? "checkbox" : "radio";
+                            <div class="opts @(q.Horizontal ? "horizontal" : "") @(q.Options.Length > 8 ? "columns" : "")">
+                                @foreach (var o in q.Options)
+                                {
+                                    <label class="opt">
+                                        <input type="@inputType" name="@q.Variable" value="@o.Code"
+                                               data-exclusive="@(o.Exclusive ? "true" : "false")" data-needs-text="@(o.NeedsText ? "true" : "false")" />
+                                        <span class="code">@o.Code</span>
+                                        <span>@o.Label</span>
+                                    </label>
+                                }
+                            </div>
+                            @if (q.Options.Any(o => o.NeedsText))
+                            {
+                                <input type="text" class="other-text" name="@q.TextVariable" maxlength="@AnswerValidator.MaxOtherTextLength"
+                                       placeholder="Προσδιορίστε…" hidden />
+                            }
+                            break;
+
+                        case QuestionType.Grid:
+                            <table class="grid">
+                                <thead>
+                                    <tr>
+                                        <th></th>
+                                        @foreach (var o in q.Options)
+                                        {
+                                            <th>@o.Label</th>
+                                        }
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @foreach (var item in q.Items!)
+                                    {
+                                        <tr data-item="@q.ItemVariable(item.Code)">
+                                            <td class="item"><span class="code">@item.Code</span> @item.Label</td>
+                                            @foreach (var o in q.Options)
+                                            {
+                                                <td><label class="cell"><input type="radio" name="@q.ItemVariable(item.Code)" value="@o.Code" aria-label="@item.Label: @o.Label" /></label></td>
+                                            }
+                                        </tr>
+                                    }
+                                </tbody>
+                            </table>
+                            break;
+
+                        case QuestionType.Open:
+                            <textarea name="@q.Variable" rows="3" maxlength="@AnswerValidator.MaxOpenTextLength"></textarea>
+                            break;
+                    }
+                    <div class="q-error"></div>
+                </div>
+            }
+        </section>
+    }
+
+    <div class="submit-bar">
+        <div id="form-errors" class="error-text" hidden></div>
+        <button type="submit" id="btn-submit" class="primary">Υποβολή συνέντευξης</button>
+    </div>
+</form>
+
+@section Scripts {
+    <script src="~/js/interview.js" asp-append-version="true"></script>
+}

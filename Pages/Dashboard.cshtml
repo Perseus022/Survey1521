@@ -1,0 +1,125 @@
+@page
+@model DashboardModel
+@{
+    ViewData["Title"] = "Πρόοδος";
+    var o = Model.Options;
+    var el = System.Globalization.CultureInfo.GetCultureInfo("el-GR");
+    string N(int v) => v.ToString("N0", el);
+    var todayPct = Model.NeededPerDay == 0 ? 100 : Math.Min(100, 100.0 * Model.TodayCompleted / Model.NeededPerDay);
+    var maxDay = Math.Max(Model.NeededPerDay, Model.Days.Count == 0 ? 1 : Model.Days.Max(d => d.Completed));
+    var maxHour = Math.Max(1, Model.TodayByHour.Max());
+    var hours = Enumerable.Range(0, 24).Where(h => Model.TodayByHour[h] > 0 || (h >= 9 && h <= 21)).ToList();
+}
+@section Head {
+    <meta http-equiv="refresh" content="60" />
+}
+
+<div class="page-head">
+    <h1>Πρόοδος έρευνας</h1>
+    <div class="muted">Ενημέρωση: @Model.Now.ToString("dd/MM/yyyy HH:mm") · ανανεώνεται αυτόματα κάθε λεπτό</div>
+</div>
+
+<div class="tiles">
+    <div class="tile">
+        <div class="tile-label">Ολοκληρωμένες συνεντεύξεις</div>
+        <div class="tile-value">@N(Model.TotalCompleted) <small>/ @N(o.TargetInterviews)</small></div>
+        <div class="meter" role="img" aria-label="@Model.Percent.ToString("0.0", el)% του στόχου"><span style="width:@Math.Min(100, Model.Percent).ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)%"></span></div>
+        <div class="tile-note">@Model.Percent.ToString("0.0", el)% του στόχου · απομένουν @N(Model.Remaining)</div>
+    </div>
+    <div class="tile">
+        <div class="tile-label">Σήμερα</div>
+        <div class="tile-value">@N(Model.TodayCompleted) <small>/ @N(Model.NeededPerDay)</small></div>
+        <div class="meter" role="img" aria-label="@todayPct.ToString("0", el)% του σημερινού στόχου"><span style="width:@todayPct.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)%"></span></div>
+        <div class="tile-note">Στόχος ημέρας για να τελειώσει εγκαίρως · @N(Model.TodayScreenedOut) μη επιλέξιμοι</div>
+    </div>
+    <div class="tile">
+        <div class="tile-label">Ημέρα πεδίου</div>
+        <div class="tile-value">@Model.FieldDay <small>/ @o.FieldDays</small></div>
+        <div class="tile-note">Απομένουν @Model.DaysLeft ημέρες (μαζί με σήμερα) · αρχικός στόχος @N(o.DailyTarget)/ημέρα</div>
+    </div>
+    <div class="tile">
+        <div class="tile-label">Συνεντευκτές σήμερα</div>
+        <div class="tile-value">@Model.ActiveAgentsToday</div>
+        <div class="tile-note">Με τουλάχιστον μία καταχώρηση σήμερα</div>
+    </div>
+</div>
+
+<div class="two-col">
+    <section class="card">
+        <h2>Ολοκληρωμένες ανά ώρα – σήμερα</h2>
+        <table class="bars">
+            <thead><tr><th>Ώρα</th><th>Ολοκληρωμένες</th></tr></thead>
+            <tbody>
+                @foreach (var h in hours)
+                {
+                    var v = Model.TodayByHour[h];
+                    <tr title="@h.ToString("00"):00–@h.ToString("00"):59 · @v ολοκληρωμένες">
+                        <td class="nowrap">@h.ToString("00"):00</td>
+                        <td><div class="bar-cell"><span class="bar" style="width:@((100.0 * v / maxHour).ToString("0.##", System.Globalization.CultureInfo.InvariantCulture))%"></span><span class="bar-value">@v</span></div></td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </section>
+
+    <section class="card">
+        <h2>Ανά ημέρα</h2>
+        @if (Model.Days.Count == 0)
+        {
+            <p class="muted">Δεν υπάρχουν ακόμη καταχωρήσεις.</p>
+        }
+        else
+        {
+            <table class="bars">
+                <thead><tr><th>Ημερομηνία</th><th>Ολοκληρωμένες</th><th class="num">Μη επιλέξιμοι</th><th class="num">Συνεντευκτές</th></tr></thead>
+                <tbody>
+                    @foreach (var d in Model.Days)
+                    {
+                        <tr title="@d.Day.ToString("dd/MM/yyyy") · @d.Completed ολοκληρωμένες">
+                            <td class="nowrap">@d.Day.ToString("ddd dd/MM", el)</td>
+                            <td><div class="bar-cell"><span class="bar" style="width:@((100.0 * d.Completed / maxDay).ToString("0.##", System.Globalization.CultureInfo.InvariantCulture))%"></span><span class="bar-value">@N(d.Completed)</span></div></td>
+                            <td class="num">@N(d.ScreenedOut)</td>
+                            <td class="num">@d.Agents</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        }
+    </section>
+</div>
+
+<section class="card">
+    <div class="card-head">
+        <h2>Ανά συνεντευκτή</h2>
+        <div class="actions">
+            <a class="button secondary" href="/export/data.csv">Εξαγωγή δεδομένων (CSV)</a>
+            <a class="button secondary" href="/export/codebook.csv">Κωδικολόγιο (CSV)</a>
+        </div>
+    </div>
+    <table class="data">
+        <thead>
+            <tr>
+                <th>Συνεντευκτής</th><th>Χρήστης</th>
+                <th class="num">Σήμερα ολοκλ.</th><th class="num">Σήμερα μη επιλ.</th>
+                <th class="num">Σύνολο ολοκλ.</th><th>Τελευταία υποβολή</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var a in Model.Agents)
+            {
+                <tr class="@(a.IsActive ? "" : "inactive")">
+                    <td>@a.Name @if (!a.IsActive) { <span class="tag">ανενεργός</span> }</td>
+                    <td>@a.Username</td>
+                    <td class="num">@N(a.TodayCompleted)</td>
+                    <td class="num">@N(a.TodayScreenedOut)</td>
+                    <td class="num">@N(a.TotalCompleted)</td>
+                    <td>@(a.Last?.ToString("dd/MM HH:mm") ?? "—")</td>
+                </tr>
+            }
+            @if (Model.Agents.Count == 0)
+            {
+                <tr><td colspan="6" class="muted">Δεν υπάρχουν συνεντευκτές. Δημιουργήστε λογαριασμούς από τη σελίδα «Χρήστες».</td></tr>
+            }
+        </tbody>
+    </table>
+</section>

@@ -1,0 +1,118 @@
+# 1521 Call Survey – installation and operation
+
+Internal web application for the 1521 user survey (telephone interviews, CATI).
+Agents fill in the questionnaire in the browser and submit it; the form then clears for the next call.
+Managers follow progress live, see results per question and export the data.
+
+- **Stack:** ASP.NET Core 10 (Razor Pages) · SQL Server Express · IIS on Windows Server
+- **Server specification:** separate document `1521_Call_Survey_Server_Specification.docx` (not in this repository)
+
+## What the application does
+
+| Page | Who | What |
+|---|---|---|
+| `/Interview` | Agents (and managers) | The questionnaire on one page. Skip rules applied live, required questions checked, Submit saves and clears the form. Screener S1 = "No" saves the call as *not eligible*. |
+| `/Dashboard` | Managers | Completed vs 28,000, today vs the daily target, field day, per hour, per day, per agent. Refreshes every minute. |
+| `/Results` | Managers | Frequency table for every question (completed interviews only). |
+| `/Users` | Managers | Create agents and managers, reset passwords, disable accounts. |
+| `/export/data.csv` | Managers | All interviews, one row each, with the questionnaire codes. |
+| `/export/codebook.csv` | Managers | Variable names, questions, codes and labels. |
+
+What is stored per interview: agent, submission date and time, status (1 = completed, 2 = not eligible) and the answers.
+No participant name or phone number is stored.
+
+Data notes:
+- Codes are exactly those of the questionnaire, including its different "ΔΓ/ΔΑ" codes (4, 6, 99, 5, 3 depending on the question).
+- Variables: Greek section letters are exported as A, B, C (= Γ), D (= Δ), E, F. A2 is exported as A2_1 … A2_99 (1 = mentioned, 0 = not mentioned). D1 as D1_1 … D1_9. Γ4 "Άλλο" text as C4_OTH.
+- Empty cell = question did not apply to this respondent (skip rule), or E1 left blank.
+- The CSV uses `;` and UTF-8, so it opens directly in Excel with Greek settings. In SPSS: *File → Import Data → CSV*, delimiter semicolon.
+
+## 1. Server preparation (IT)
+
+1. Windows Server 2022/2025 with **IIS** (Web Server role).
+2. **ASP.NET Core 10 Hosting Bundle** – https://dotnet.microsoft.com/download/dotnet/10.0 → "Hosting Bundle". Restart IIS afterwards (`iisreset`).
+3. **SQL Server Express** (default instance name `SQLEXPRESS`) and the `sqlcmd` tool.
+4. Static IP, internal DNS name (e.g. `survey.company.local`), firewall rule for port 443/80 from the agent and manager network segments only.
+5. *(Recommended)* a certificate from the internal CA for HTTPS.
+
+## 2. Build the release package (developer PC)
+
+```powershell
+dotnet publish -c Release -o .\publish
+```
+
+Copy the `publish` folder to the server as `C:\Survey1521\app`, and the `scripts` folder as `C:\Survey1521\scripts`.
+
+## 3. Database
+
+The application creates its tables on first start. Create the empty database and give the IIS app pool access:
+
+```sql
+CREATE DATABASE Survey1521;
+GO
+USE Survey1521;
+CREATE LOGIN [IIS APPPOOL\Survey1521] FROM WINDOWS;
+CREATE USER  [IIS APPPOOL\Survey1521] FOR LOGIN [IIS APPPOOL\Survey1521];
+ALTER ROLE db_owner ADD MEMBER [IIS APPPOOL\Survey1521];
+```
+
+Set the recovery model to SIMPLE (backups are full backups every 15 minutes, see section 6):
+
+```sql
+ALTER DATABASE Survey1521 SET RECOVERY SIMPLE;
+```
+
+## 4. Configuration
+
+Edit `C:\Survey1521\app\appsettings.json`:
+
+| Setting | Value |
+|---|---|
+| `ConnectionStrings:SurveyDb` | `Server=.\SQLEXPRESS;Database=Survey1521;Trusted_Connection=True;TrustServerCertificate=True;` |
+| `Survey:TargetInterviews` | `28000` |
+| `Survey:FieldDays` | `15` (the field period starts on the day of the first submission) |
+| `Survey:TimeZone` | `Europe/Athens` |
+| `Seed:AdminPassword` | Password of the first manager account `admin`. Used only on the very first start. **Remove it from the file afterwards.** If left empty, a random password is written once to the application log. |
+| `DataProtectionKeysPath` | Folder for the sign-in keys, e.g. `C:\Survey1521\keys` (empty = `App_Data\keys` inside the app folder). |
+
+## 5. IIS site
+
+1. **Application pool** `Survey1521`: .NET CLR version = *No Managed Code*, Start mode = *AlwaysRunning*, Idle time-out = `0`, regular recycling time = `0` (no restart during calling hours).
+2. **Site** `Survey1521`: physical path `C:\Survey1521\app`, app pool `Survey1521`, binding for `survey.company.local` (HTTPS with the internal certificate, or HTTP 80).
+3. Folder permissions for `IIS APPPOOL\Survey1521`: *Modify* on `C:\Survey1521\keys` (or `C:\Survey1521\app\App_Data`); *Read* on `C:\Survey1521\app`.
+4. Browse to the site, sign in as `admin`, change nothing else yet.
+5. **Users page:** reset the `admin` password, create the manager accounts and the agent accounts (e.g. `agent01` … `agent90`).
+
+To see startup errors, set `stdoutLogEnabled="true"` in `web.config` and create the `logs` folder; turn it off again afterwards.
+
+## 6. Backup (every 15 minutes)
+
+`scripts\backup-db.ps1` takes a verified full backup and copies it to separate storage; files older than 14 days are deleted.
+
+1. Create `D:\SurveyBackup` and give the SQL Server service account (`NT SERVICE\MSSQL$SQLEXPRESS`) *Modify* on it.
+2. Task Scheduler → *Create Task*:
+   - Run as a service account with access to the network share; *Run whether user is logged on or not*.
+   - Trigger: daily, repeat every **15 minutes** for 1 day.
+   - Action: `powershell.exe -NoProfile -ExecutionPolicy Bypass -File C:\Survey1521\scripts\backup-db.ps1 -Instance ".\SQLEXPRESS" -Database Survey1521 -LocalDir "D:\SurveyBackup" -CopyTo "\\backupserver\survey1521" -KeepDays 14`
+3. Check `D:\SurveyBackup\backup.log` the next day.
+4. **Before go-live:** restore one backup to a test database to prove it works.
+
+## 7. Before go-live checklist
+
+- [ ] Test interviews from 2–3 agent PCs, including the "not eligible" path and every skip rule (A4→A5, B1→B2, Γ1→Γ2/Γ3/Γ4, Δ4→Δ5).
+- [ ] Manager checks the dashboard and opens the CSV export in Excel.
+- [ ] Delete the test data: `DELETE FROM InterviewAnswers; DELETE FROM Interviews;` (users stay).
+- [ ] Backup task runs and a restore has been tested.
+- [ ] `Seed:AdminPassword` removed from `appsettings.json`.
+- [ ] VM snapshot taken.
+
+## Development
+
+```powershell
+$env:ASPNETCORE_ENVIRONMENT = "Development"
+dotnet run --urls http://localhost:5181
+```
+
+Uses the database `Survey1521_Dev` on `.\SQLEXPRESS` and creates the manager `admin` / `admin1234` (development only; this file is not published).
+
+The questionnaire is defined once in `Survey/Questionnaire.cs`. The form, the skip rules, the server checks, the results page and the exports are all generated from it. If the database tables change, drop and recreate the database before the field starts (the app creates the tables; there are no migrations).

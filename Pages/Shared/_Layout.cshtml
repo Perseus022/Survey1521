@@ -1,0 +1,42 @@
+@using System.Security.Claims
+@{
+    var signedIn = User.Identity?.IsAuthenticated == true;
+    var isManager = User.IsInRole(Roles.Manager);
+    var path = Context.Request.Path.Value ?? "";
+    string Active(string p) => path.StartsWith(p, StringComparison.OrdinalIgnoreCase) ? "active" : "";
+}
+<!DOCTYPE html>
+<html lang="el">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>@ViewData["Title"] · Έρευνα 1521</title>
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+    @await RenderSectionAsync("Head", required: false)
+</head>
+<body class="@ViewData["BodyClass"]">
+    <header class="topbar">
+        <div class="brand">Έρευνα Χρηστών 1521</div>
+        @if (signedIn)
+        {
+            <nav>
+                <a class="@Active("/Interview")" href="/Interview">Συνέντευξη</a>
+                @if (isManager)
+                {
+                    <a class="@Active("/Dashboard")" href="/Dashboard">Πρόοδος</a>
+                    <a class="@Active("/Results")" href="/Results">Αποτελέσματα</a>
+                    <a class="@Active("/Users")" href="/Users">Χρήστες</a>
+                }
+            </nav>
+            <div class="user">
+                <span>@User.FindFirstValue("display_name")</span>
+                <form method="post" asp-page="/Logout"><button type="submit" class="link">Αποσύνδεση</button></form>
+            </div>
+        }
+    </header>
+    <main>
+        @RenderBody()
+    </main>
+    @await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>
