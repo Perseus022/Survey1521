@@ -26,7 +26,8 @@ TEXT = {
         "title": "5. Try the survey yourself",
         "intro": "Below is the agent's screen from the application. Click through it as an agent would: answer "
                  "<b>S1 = Ναι</b> to start, try different answers to see the skip rules, press <b>Υποβολή</b> with questions missing "
-                 "to see the checks, and submit to see the form clear for the next call. After each submit you can open "
+                 "to see the checks, and submit to see the form clear for the next call. The buttons under <b>«Κλήση χωρίς συνέντευξη»</b> record a call "
+                 "that did not become an interview (no answer, voicemail, wrong number, refused, interrupted) with one click. After each submit you can open "
                  "<i>“Show what would be saved”</i> to see the codes that would be stored. <b>Nothing is saved anywhere.</b>",
         "open": "Open the demo in a full window", "frame": "Survey demo",
     },
@@ -37,6 +38,8 @@ TEXT = {
         "intro": "Παρακάτω είναι η οθόνη του συνεντευκτή από την εφαρμογή. Συμπληρώστε τη όπως θα έκανε ένας συνεντευκτής: απαντήστε "
                  "<b>S1 = Ναι</b> για να ξεκινήσετε, δοκιμάστε διαφορετικές απαντήσεις για να δείτε τη δρομολόγηση, πατήστε <b>Υποβολή</b> "
                  "με αναπάντητες ερωτήσεις για να δείτε τους ελέγχους, και υποβάλετε για να δείτε τη φόρμα να καθαρίζει για την επόμενη κλήση. "
+                 "Τα κουμπιά «Κλήση χωρίς συνέντευξη» καταγράφουν με ένα κλικ μια κλήση που δεν έγινε συνέντευξη (δεν απαντά, τηλεφωνητής, "
+                 "λάθος αριθμός, άρνηση, διακοπή). "
                  "Μετά από κάθε υποβολή μπορείτε να ανοίξετε το <i>«Εμφάνιση του τι θα αποθηκευόταν»</i> για να δείτε τους κωδικούς που θα "
                  "καταγράφονταν. <b>Τίποτα δεν αποθηκεύεται πουθενά.</b>",
         "open": "Άνοιγμα της επίδειξης σε πλήρες παράθυρο", "frame": "Επίδειξη ερωτηματολογίου",
@@ -70,16 +73,28 @@ js = get(js_path)
 # Stand-in for the server: answers stay in the browser; the response mimics /api/interviews.
 stub = r"""
 (function () {
-  let id = 0, completed = 0, screened = 0;
+  let id = 0, completed = 0, screened = 0, calls = 0, answered = 0;
+  const outcomes = { 3: ['Refused', 'Άρνηση'], 4: ['Interrupted', 'Διακοπή'], 5: ['NoAnswer', 'Δεν απαντά / κατειλημμένο'],
+                     6: ['Voicemail', 'Τηλεφωνητής'], 7: ['InvalidNumber', 'Λάθος / ανενεργός αριθμός'] };
   const labels = {};
   document.querySelectorAll('.q').forEach(q => { labels[q.dataset.var] = q.dataset.label; });
   window.fetch = async function (url, opts) {
     const body = JSON.parse(opts.body);
-    const a = body.answers;
-    const out = (a.S1 || [])[0] === '2' ? 'ScreenedOut' : 'Completed';
-    id++; out === 'Completed' ? completed++ : screened++;
-    setTimeout(() => showRecord(id, a), 30);
-    return new Response(JSON.stringify({ id, status: out, todayCompleted: completed, todayScreenedOut: screened }),
+    id++; calls++;
+    let out, label;
+    if (body.outcome) {
+      [out, label] = outcomes[body.outcome];
+      if (body.outcome <= 4) answered++;
+    } else {
+      const a = body.answers;
+      out = (a.S1 || [])[0] === '2' ? 'ScreenedOut' : 'Completed';
+      label = out === 'Completed' ? 'Ολοκληρωμένη' : 'Μη επιλέξιμος';
+      out === 'Completed' ? completed++ : screened++;
+      answered++;
+      setTimeout(() => showRecord(id, a), 30);
+    }
+    return new Response(JSON.stringify({ id, status: out, label, todayCompleted: completed, todayScreenedOut: screened,
+                                         todayCalls: calls, todayAnswered: answered }),
       { status: 200, headers: { 'Content-Type': 'application/json' } });
   };
   function showRecord(n, a) {
@@ -117,7 +132,8 @@ demo = demo.replace(
     '<div class="demo-banner">' + TEXT["banner"] + '</div>\n<div class="status-bar">', 1)
 demo = demo.replace("position: sticky; top: 46px", "position: sticky; top: 0")
 # The demo starts with today's counters at zero.
-demo = re.sub(r'(id="today-(?:completed|screened)">)\d+<', r"\g<1>0<", demo)
+demo = re.sub(r'(id="today-(?:completed|screened|calls)">)\d+<', r"\g<1>0<", demo)
+demo = re.sub(r'(id="today-answered"[^>]*>)[^<]*<', r"\g<1>—<", demo)
 
 section = f"""<!--DEMO-START-->
 <h2>{TEXT["title"]}</h2>
