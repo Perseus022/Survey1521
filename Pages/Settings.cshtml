@@ -1,0 +1,115 @@
+@page
+@model SettingsModel
+@{
+    ViewData["Title"] = "Στόχοι";
+    var el = System.Globalization.CultureInfo.GetCultureInfo("el-GR");
+    var p = Model.Plan;
+    string D(DateTime d) => d.ToString("ddd dd/MM/yyyy", el);
+}
+
+<div class="page-head">
+    <h1>Στόχοι έρευνας</h1>
+    <div class="muted">Αλλάξτε τον στόχο και τη διάρκεια του πεδίου. Οι εκτιμήσεις δεξιά ενημερώνονται καθώς πληκτρολογείτε και λαμβάνουν υπόψη τις συνεντεύξεις που έχουν ήδη καταχωρηθεί.</div>
+</div>
+
+@if (Model.Message is not null)
+{
+    <div class="flash ok">@Model.Message</div>
+}
+<div asp-validation-summary="All" class="flash error" hidden="@(ViewData.ModelState.IsValid ? "hidden" : null)"></div>
+
+<div class="two-col">
+    <section class="card">
+        <h2>Στόχοι</h2>
+        <form method="post" id="goals-form">
+            <div class="goals-form">
+                <label>Στόχος ολοκληρωμένων συνεντεύξεων
+                    <input asp-for="Input.TargetInterviews" type="number" min="1" max="1000000" required />
+                </label>
+                <label>Διάρκεια πεδίου (εργάσιμες ημέρες)
+                    <input asp-for="Input.FieldDays" type="number" min="1" max="365" required />
+                </label>
+                <label>Ημερομηνία έναρξης
+                    <input asp-for="Input.StartDate" type="date" />
+                    <span class="hint">Κενό = ξεκινά την ημέρα της πρώτης υποβολής.</span>
+                </label>
+                <label>Εργάσιμες ημέρες
+                    <select asp-for="Input.WorkDaysPerWeek">
+                        <option value="7">Όλες οι ημέρες</option>
+                        <option value="6">Δευτέρα–Σάββατο</option>
+                        <option value="5">Δευτέρα–Παρασκευή</option>
+                    </select>
+                </label>
+                <label>Διαθέσιμοι συνεντευκτές ανά ημέρα
+                    <input asp-for="Input.AgentsAvailable" type="number" min="1" max="1000" />
+                    <span class="hint">Προαιρετικό: υπολογίζει πότε τελειώνει η έρευνα με αυτούς.</span>
+                </label>
+            </div>
+
+            <h3 class="goals-sub">Εκτιμήσεις για τις κλήσεις</h3>
+            <p class="muted small">Οι υπολογισμοί (κλήσεις και συνεντευκτές ανά ημέρα) γίνονται με αυτές τις τιμές. Η «Πρόοδος» δείχνει δίπλα τις μετρημένες, για να τις διορθώνετε όταν χρειάζεται.</p>
+            <div class="goals-form">
+                <label>Απαντούν στο τηλέφωνο (%)
+                    <input asp-for="Input.AnswerRatePct" type="number" min="1" max="100" required />
+                    <span class="hint">Από όλες τις κλήσεις.</span>
+                </label>
+                <label>Γίνονται συνέντευξη (% των απαντημένων)
+                    <input asp-for="Input.CompletionOfAnsweredPct" type="number" min="1" max="100" required />
+                    <span class="hint">Οι υπόλοιποι: άρνηση, μη επιλέξιμοι, διακοπή.</span>
+                </label>
+                <label>Λεπτά ανά ολοκληρωμένη συνέντευξη
+                    <input asp-for="Input.InterviewMinutes" type="number" min="0.5" max="120" step="0.5" required />
+                    <span class="hint">Μαζί με την κλήση και την καταχώρηση.</span>
+                </label>
+                <label>Λεπτά ανά απαντημένη κλήση χωρίς συνέντευξη
+                    <input asp-for="Input.AnsweredOtherMinutes" type="number" min="0.1" max="60" step="0.1" required />
+                </label>
+                <label>Λεπτά ανά αναπάντητη κλήση
+                    <input asp-for="Input.UnansweredMinutes" type="number" min="0.1" max="30" step="0.1" required />
+                    <span class="hint">Δεν απαντά, τηλεφωνητής, λάθος αριθμός.</span>
+                </label>
+                <label>Ώρες κλήσεων ανά συνεντευκτή ανά ημέρα
+                    <input asp-for="Input.AgentHoursPerDay" type="number" min="0.5" max="16" step="0.5" required />
+                    <span class="hint">Καθαρός χρόνος κλήσεων, χωρίς διαλείμματα.</span>
+                </label>
+            </div>
+            <div class="goals-actions">
+                <button type="submit" class="primary">Αποθήκευση</button>
+                <a class="button secondary" href="/Dashboard">Πίσω στην πρόοδο</a>
+                @if (Model.Saved.UpdatedBy is not null)
+                {
+                    <span class="muted small">Τελευταία αλλαγή: @Model.Saved.UpdatedAt.ToString("dd/MM/yyyy HH:mm") από @Model.Saved.UpdatedBy</span>
+                }
+            </div>
+        </form>
+    </section>
+
+    <section class="card" aria-live="polite">
+        <h2>Εκτιμήσεις με αυτούς τους στόχους</h2>
+        <p id="preview-errors" class="error-text" hidden></p>
+        <table class="data estimates" id="preview">
+            <tbody>
+                <tr><th>Περίοδος πεδίου</th><td><span data-f="period">@D(p.Start) – @D(p.PlannedEnd)</span> <span class="muted" data-f="provisional" hidden="@(p.StartIsProvisional ? null : "hidden")">· προσωρινή: ξεκινά με την πρώτη υποβολή</span></td></tr>
+                <tr><th>Ημερήσιος στόχος</th><td><span data-f="dailyTarget">@p.OriginalDailyTarget.ToString("N0", el)</span> ολοκληρωμένες / ημέρα · περίπου <span data-f="agentsForDaily">@p.OriginalAgentsNeeded</span> συνεντευκτές</td></tr>
+                <tr><th>Χρειάζονται από σήμερα</th><td><span data-f="neededToday">@(p.Done ? "—" : p.NeededPerDay.ToString("N0", el))</span> / ημέρα για <span data-f="daysLeft">@p.DaysLeft</span> εργάσιμες</td></tr>
+                <tr><th>Ανά συνεντευκτή</th><td>μέση κλήση <span data-f="minutesPerCall">@p.AssumedMinutesPerCall.ToString("N1", el)</span> λεπτά → <span data-f="callsPerAgent">@p.AssumedCallsPerAgentDay.ToString("N0", el)</span> κλήσεις → <span data-f="assumedPerAgent">@p.AssumedPerAgentDay.ToString("N1", el)</span> ολοκληρωμένες / ημέρα</td></tr>
+                <tr><th>Κλήσεις ανά ημέρα</th><td>περίπου <strong data-f="callsNeeded">@(p.Done ? "—" : p.CallsNeededPerDay.ToString("N0", el))</strong> κλήσεις / ημέρα από σήμερα</td></tr>
+                <tr><th>Συνεντευκτές ανά ημέρα</th><td>περίπου <strong data-f="agentsNeeded">@(p.Done ? 0 : p.AgentsNeeded)</strong>, με <span data-f="perAgent">@p.PerAgentDay.ToString("N1", el)</span> ολοκληρωμένες ανά συνεντευκτή</td></tr>
+                <tr><th>Με τον τρέχοντα ρυθμό</th><td data-f="projectedCell"></td></tr>
+                <tr><th>Με τους διαθέσιμους συνεντευκτές</th><td data-f="withAgentsCell"></td></tr>
+            </tbody>
+        </table>
+        <p class="muted small" data-f="measured" hidden="@(SettingsModel.Measured(p, el) is null ? "hidden" : null)">@SettingsModel.Measured(p, el)</p>
+    </section>
+</div>
+
+@section Scripts {
+    <script id="initial-plan" type="application/json">@Html.Raw(System.Text.Json.JsonSerializer.Serialize(new {
+        projected = p.ProjectedEnd is DateTime pe ? D(pe) : null,
+        daysLate = p.DaysLate,
+        withAgents = p.EndWithAvailableAgents is DateTime wa ? D(wa) : null,
+        withAgentsLate = p.EndWithAvailableAgents > p.PlannedEnd,
+        done = p.Done,
+    }))</script>
+    <script src="~/js/settings.js" asp-append-version="true"></script>
+}

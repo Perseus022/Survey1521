@@ -12,6 +12,7 @@ var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.Configure<SurveyOptions>(builder.Configuration.GetSection("Survey"));
 builder.Services.AddSingleton<Clock>();
+builder.Services.AddScoped<GoalStore>();
 
 builder.Services.AddDbContext<AppDb>(o =>
     o.UseSqlServer(builder.Configuration.GetConnectionString("SurveyDb")
@@ -67,6 +68,7 @@ builder.Services.AddRazorPages(o =>
     o.Conventions.AuthorizePage("/Dashboard", "Manager");
     o.Conventions.AuthorizePage("/Results", "Manager");
     o.Conventions.AuthorizePage("/Users", "Manager");
+    o.Conventions.AuthorizePage("/Settings", "Manager");
 });
 builder.Services.AddAntiforgery(o => o.HeaderName = "RequestVerificationToken");
 
@@ -107,6 +109,26 @@ static async Task InitializeDatabaseAsync(WebApplication app)
 
     // Creates the tables if the database does not exist or is empty.
     await db.Database.EnsureCreatedAsync();
+
+    // EnsureCreated does not add tables to an existing database: add the goals table if it is missing.
+    await db.Database.ExecuteSqlRawAsync("""
+        IF OBJECT_ID(N'dbo.SurveyGoals', N'U') IS NULL
+        CREATE TABLE dbo.SurveyGoals (
+            Id int NOT NULL CONSTRAINT PK_SurveyGoals PRIMARY KEY,
+            TargetInterviews int NOT NULL,
+            FieldDays int NOT NULL,
+            StartDate date NULL,
+            WorkDaysPerWeek int NOT NULL,
+            AnswerRatePct int NOT NULL,
+            CompletionOfAnsweredPct int NOT NULL,
+            InterviewMinutes float NOT NULL,
+            AnsweredOtherMinutes float NOT NULL,
+            UnansweredMinutes float NOT NULL,
+            AgentHoursPerDay float NOT NULL,
+            AgentsAvailable int NULL,
+            UpdatedAt datetime2 NOT NULL,
+            UpdatedBy nvarchar(50) NULL)
+        """);
 
     if (!await db.Users.AnyAsync())
     {

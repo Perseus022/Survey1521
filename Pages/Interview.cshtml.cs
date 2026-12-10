@@ -8,12 +8,11 @@ namespace Survey1521.Pages;
 
 public class InterviewModel(AppDb db, Clock clock) : PageModel
 {
-    public int TodayCompleted { get; private set; }
-    public int TodayScreenedOut { get; private set; }
+    public InterviewApi.AgentToday Today { get; private set; } = new(0, 0, 0, 0);
 
     public async Task OnGetAsync()
     {
         var agentId = int.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
-        (TodayCompleted, TodayScreenedOut) = await InterviewApi.AgentTodayAsync(db, clock, agentId);
+        Today = await InterviewApi.AgentTodayAsync(db, clock, agentId);
     }
 }

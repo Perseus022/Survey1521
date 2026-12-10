@@ -6,7 +6,8 @@ using Survey1521.Survey;
 
 namespace Survey1521.Endpoints;
 
-public record SubmitInterviewRequest(Guid SubmissionKey, Dictionary<string, string[]>? Answers);
+/// <param name="Outcome">Set for a call without an interview (5 = no answer … 3 = refused); the answers are then ignored.</param>
+public record SubmitInterviewRequest(Guid SubmissionKey, Dictionary<string, string[]>? Answers, int? Outcome = null);
 
 public static class InterviewApi
 {
@@ -32,18 +33,35 @@ public static class InterviewApi
         if (existing is not null)
             return Results.Ok(await ResponseAsync(db, clock, agentId, existing.Id, existing.Status));
 
-        var result = AnswerValidator.Validate(request.Answers);
-        if (!result.IsValid)
-            return Results.BadRequest(new { errors = result.Errors });
-
-        var interview = new Interview
+        Interview interview;
+        if (request.Outcome is int outcome)
         {
-            AgentId = agentId,
-            SubmittedAt = clock.Now,
-            Status = result.Status,
-            SubmissionKey = request.SubmissionKey,
-            Answers = result.Answers,
-        };
+            // A call without an interview: only the outcome is kept, never partial answers.
+            if (!CallOutcomes.WithoutInterview.Contains((InterviewStatus)outcome))
+                return Results.BadRequest(new { errors = new[] { "Μη έγκυρο αποτέλεσμα κλήσης." } });
+            interview = new Interview
+            {
+                AgentId = agentId,
+                SubmittedAt = clock.Now,
+                Status = (InterviewStatus)outcome,
+                SubmissionKey = request.SubmissionKey,
+            };
+        }
+        else
+        {
+            var result = AnswerValidator.Validate(request.Answers);
+            if (!result.IsValid)
+                return Results.BadRequest(new { errors = result.Errors });
+
+            interview = new Interview
+            {
+                AgentId = agentId,
+                SubmittedAt = clock.Now,
+                Status = result.Status,
+                SubmissionKey = request.SubmissionKey,
+                Answers = result.Answers,
+            };
+        }
         db.Interviews.Add(interview);
 
         try
@@ -65,11 +83,18 @@ public static class InterviewApi
 
     static async Task<object> ResponseAsync(AppDb db, Clock clock, int agentId, int id, InterviewStatus status)
     {
-        var (completed, screened) = await AgentTodayAsync(db, clock, agentId);
-        return new { id, status = status.ToString(), todayCompleted = completed, todayScreenedOut = screened };
+        var today = await AgentTodayAsync(db, clock, agentId);
+        return new
+        {
+            id, status = status.ToString(), label = CallOutcomes.Label(status),
+            todayCompleted = today.Completed, todayScreenedOut = today.ScreenedOut,
+            todayCalls = today.Calls, todayAnswered = today.Answered,
+        };
     }
 
-    public static async Task<(int Completed, int ScreenedOut)> AgentTodayAsync(AppDb db, Clock clock, int agentId)
+    public record AgentToday(int Completed, int ScreenedOut, int Calls, int Answered);
+
+    public static async Task<AgentToday> AgentTodayAsync(AppDb db, Clock clock, int agentId)
     {
         var today = clock.Today;
         var counts = await db.Interviews
@@ -77,7 +102,10 @@ public static class InterviewApi
             .GroupBy(i => i.Status)
             .Select(g => new { g.Key, Count = g.Count() })
             .ToListAsync();
-        return (counts.FirstOrDefault(c => c.Key == InterviewStatus.Completed)?.Count ?? 0,
-                counts.FirstOrDefault(c => c.Key == InterviewStatus.ScreenedOut)?.Count ?? 0);
+        return new AgentToday(
+            counts.FirstOrDefault(c => c.Key == InterviewStatus.Completed)?.Count ?? 0,
+            counts.FirstOrDefault(c => c.Key == InterviewStatus.ScreenedOut)?.Count ?? 0,
+            counts.Sum(c => c.Count),
+            counts.Where(c => CallOutcomes.IsAnswered(c.Key)).Sum(c => c.Count));
     }
 }

@@ -8,12 +8,23 @@
 }
 
 <div class="status-bar">
-    <div>
-        <strong>Σήμερα:</strong>
-        <span id="today-completed">@Model.TodayCompleted</span> ολοκληρωμένες ·
-        <span id="today-screened">@Model.TodayScreenedOut</span> μη επιλέξιμοι
+    <div class="status-row">
+        <div>
+            <strong>Σήμερα:</strong>
+            <span id="today-completed">@Model.Today.Completed</span> ολοκληρωμένες ·
+            <span id="today-screened">@Model.Today.ScreenedOut</span> μη επιλέξιμοι ·
+            <span id="today-calls">@Model.Today.Calls</span> κλήσεις ·
+            <span id="today-answered" data-answered="@Model.Today.Answered">@(Model.Today.Calls == 0 ? "—" : Math.Round(100.0 * Model.Today.Answered / Model.Today.Calls).ToString("0"))</span>% απάντησαν
+        </div>
+        <button type="button" id="btn-clear" class="secondary">Καθαρισμός φόρμας</button>
     </div>
-    <button type="button" id="btn-clear" class="secondary">Καθαρισμός φόρμας</button>
+    <div class="status-row outcomes" role="group" aria-label="Κλήση χωρίς συνέντευξη">
+        <span class="muted small">Κλήση χωρίς συνέντευξη:</span>
+        @foreach (var o in CallOutcomes.WithoutInterview)
+        {
+            <button type="button" class="secondary small" data-outcome="@((int)o)">@CallOutcomes.Label(o)</button>
+        }
+    </div>
 </div>
 
 <div id="flash" class="flash" role="status" aria-live="polite" hidden></div>

@@ -2,11 +2,18 @@
 @model DashboardModel
 @{
     ViewData["Title"] = "Πρόοδος";
-    var o = Model.Options;
+    var p = Model.Plan;
+    var g = p.Goal;
+    var inv = System.Globalization.CultureInfo.InvariantCulture;
     var el = System.Globalization.CultureInfo.GetCultureInfo("el-GR");
     string N(int v) => v.ToString("N0", el);
-    var todayPct = Model.NeededPerDay == 0 ? 100 : Math.Min(100, 100.0 * Model.TodayCompleted / Model.NeededPerDay);
-    var maxDay = Math.Max(Model.NeededPerDay, Model.Days.Count == 0 ? 1 : Model.Days.Max(d => d.Completed));
+    string D(DateTime d) => d.ToString("ddd dd/MM/yyyy", el);
+    string P(double? v) => v is double x ? x.ToString("0", el) + "%" : "—";
+    string R(double? v) => v is double x ? (100 * x).ToString("0", el) + "%" : "—";
+    string M(double? v) => v is double x ? x.ToString("0.0", el) + "′" : "—";
+    string WorkDaysText(int w) => w switch { 5 => "Δευτέρα–Παρασκευή", 6 => "Δευτέρα–Σάββατο", _ => "όλες οι ημέρες" };
+    var todayPct = p.NeededPerDay == 0 ? 100 : Math.Min(100, 100.0 * Model.TodayCompleted / p.NeededPerDay);
+    var maxDay = Math.Max(p.NeededPerDay, Model.Days.Count == 0 ? 1 : Model.Days.Max(d => d.Completed));
     var maxHour = Math.Max(1, Model.TodayByHour.Max());
     var hours = Enumerable.Range(0, 24).Where(h => Model.TodayByHour[h] > 0 || (h >= 9 && h <= 21)).ToList();
 }
@@ -22,29 +29,141 @@
 <div class="tiles">
     <div class="tile">
         <div class="tile-label">Ολοκληρωμένες συνεντεύξεις</div>
-        <div class="tile-value">@N(Model.TotalCompleted) <small>/ @N(o.TargetInterviews)</small></div>
-        <div class="meter" role="img" aria-label="@Model.Percent.ToString("0.0", el)% του στόχου"><span style="width:@Math.Min(100, Model.Percent).ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)%"></span></div>
-        <div class="tile-note">@Model.Percent.ToString("0.0", el)% του στόχου · απομένουν @N(Model.Remaining)</div>
+        <div class="tile-value">@N(Model.TotalCompleted) <small>/ @N(g.TargetInterviews)</small></div>
+        <div class="meter" role="img" aria-label="@Model.Percent.ToString("0.0", el)% του στόχου"><span style="width:@Math.Min(100, Model.Percent).ToString("0.##", inv)%"></span></div>
+        <div class="tile-note">@Model.Percent.ToString("0.0", el)% του στόχου · απομένουν @N(p.Remaining)</div>
     </div>
     <div class="tile">
         <div class="tile-label">Σήμερα</div>
-        <div class="tile-value">@N(Model.TodayCompleted) <small>/ @N(Model.NeededPerDay)</small></div>
-        <div class="meter" role="img" aria-label="@todayPct.ToString("0", el)% του σημερινού στόχου"><span style="width:@todayPct.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)%"></span></div>
-        <div class="tile-note">Στόχος ημέρας για να τελειώσει εγκαίρως · @N(Model.TodayScreenedOut) μη επιλέξιμοι</div>
+        <div class="tile-value">@N(Model.TodayCompleted) <small>/ @N(p.NeededPerDay)</small></div>
+        <div class="meter" role="img" aria-label="@todayPct.ToString("0", el)% του σημερινού στόχου"><span style="width:@todayPct.ToString("0.##", inv)%"></span></div>
+        <div class="tile-note">@(p.Done ? "Ο συνολικός στόχος επιτεύχθηκε" : "Στόχος ημέρας για να τελειώσει εγκαίρως") · @N(Model.TodayScreenedOut) μη επιλέξιμοι</div>
     </div>
     <div class="tile">
         <div class="tile-label">Ημέρα πεδίου</div>
-        <div class="tile-value">@Model.FieldDay <small>/ @o.FieldDays</small></div>
-        <div class="tile-note">Απομένουν @Model.DaysLeft ημέρες (μαζί με σήμερα) · αρχικός στόχος @N(o.DailyTarget)/ημέρα</div>
+        <div class="tile-value">@p.FieldDay <small>/ @g.FieldDays</small></div>
+        <div class="tile-note">
+            @if (p.NotStarted) { <text>Έναρξη @D(p.Start)</text> }
+            else if (p.Overdue) { <text>Η προθεσμία έληξε στις @D(p.PlannedEnd)</text> }
+            else { <text>Απομένουν @p.DaysLeft εργάσιμες (μαζί με σήμερα) · λήξη @D(p.PlannedEnd)</text> }
+        </div>
     </div>
     <div class="tile">
         <div class="tile-label">Συνεντευκτές σήμερα</div>
-        <div class="tile-value">@Model.ActiveAgentsToday</div>
-        <div class="tile-note">Με τουλάχιστον μία καταχώρηση σήμερα</div>
+        <div class="tile-value">@Model.ActiveAgentsToday <small>/ @(p.Done ? 0 : p.AgentsNeeded)</small></div>
+        <div class="tile-note">Με καταχώρηση σήμερα / χρειάζονται περίπου ανά ημέρα</div>
+    </div>
+    <div class="tile">
+        <div class="tile-label">Κλήσεις σήμερα</div>
+        <div class="tile-value">@N(Model.TodayCalls) <small>· @P(DashboardModel.Rate(Model.TodayAnswered, Model.TodayCalls)) απάντησαν</small></div>
+        <div class="tile-note">@P(DashboardModel.Rate(Model.TodayCompleted, Model.TodayCalls)) έγιναν συνέντευξη · χρειάζονται περίπου @N(p.Done ? 0 : p.CallsNeededPerDay) κλήσεις / ημέρα</div>
     </div>
 </div>
 
+<section class="card">
+    <div class="card-head">
+        <h2>Εκτιμήσεις</h2>
+        <div class="actions"><a class="button secondary" href="/Settings">Αλλαγή στόχων</a></div>
+    </div>
+    <table class="data estimates">
+        <tbody>
+            <tr>
+                <th>Περίοδος πεδίου</th>
+                <td>@D(p.Start) – @D(p.PlannedEnd) · @g.FieldDays εργάσιμες (@WorkDaysText(g.WorkDaysPerWeek))
+                    @if (p.StartIsProvisional) { <span class="muted">· ξεκινά με την πρώτη υποβολή</span> }</td>
+            </tr>
+            <tr>
+                <th>Αρχικός ημερήσιος στόχος</th>
+                <td>@N(p.OriginalDailyTarget) ολοκληρωμένες / ημέρα · περίπου @p.OriginalAgentsNeeded συνεντευκτές</td>
+            </tr>
+            <tr>
+                <th>Απαντούν</th>
+                <td>αναμενόμενο <strong>@g.AnswerRatePct%</strong> των κλήσεων, συνέντευξη @g.CompletionOfAnsweredPct% των απαντημένων
+                    · μετρημένο @R(p.MeasuredAnswerRate) και @R(p.MeasuredCompletionOfAnswered)
+                    <span class="muted">(τελευταίες @p.RecentCallDays @(p.RecentCallDays == 1 ? "ημέρα" : "ημέρες"), @N(p.RecentCalls) κλήσεις)</span></td>
+            </tr>
+            <tr>
+                <th>Μέση διάρκεια κλήσης</th>
+                <td>αναμενόμενη: συνέντευξη @M(g.InterviewMinutes) · απάντησε χωρίς συνέντευξη @M(g.AnsweredOtherMinutes) · δεν απάντησε @M(g.UnansweredMinutes)
+                    · μετρημένη @M(p.Durations.Interview) / @M(p.Durations.AnsweredOther) / @M(p.Durations.Unanswered)
+                    <span class="muted">(λεπτά· μετρημένη από τον χρόνο μεταξύ διαδοχικών κλήσεων κάθε συνεντευκτή)</span></td>
+            </tr>
+            <tr>
+                <th>Χρειάζονται από σήμερα</th>
+                <td>@if (p.Done) { <text>—</text> } else { <text>@N(p.NeededPerDay) ολοκληρωμένες / ημέρα για @(p.Overdue ? "να κλείσει το υπόλοιπο σήμερα" : $"τις {p.DaysLeft} εργάσιμες που απομένουν")</text> }</td>
+            </tr>
+            <tr>
+                <th>Ρυθμός τελευταίων ημερών</th>
+                <td>@if (p.Pace is double pace) { <text>@pace.ToString("N0", el) ολοκληρωμένες / ημέρα (μέσος όρος @p.PaceDays @(p.PaceDays == 1 ? "ημέρας" : "ημερών"), χωρίς τη σημερινή)</text> }
+                    else { <span class="muted">Θα υπολογιστεί μετά την πρώτη ολοκληρωμένη ημέρα.</span> }</td>
+            </tr>
+            <tr>
+                <th>Ανά συνεντευκτή</th>
+                <td>αναμενόμενο @p.AssumedPerAgentDay.ToString("N1", el) ολοκληρωμένες / ημέρα από @p.AssumedCallsPerAgentDay.ToString("N0", el) κλήσεις
+                    · μετρημένο @(p.MeasuredPerAgentDay is double mp ? $"{mp.ToString("N1", el)} από {p.MeasuredCallsPerAgentDay!.Value.ToString("N0", el)} κλήσεις" : "—")</td>
+            </tr>
+            <tr>
+                <th>Κλήσεις ανά ημέρα</th>
+                <td>@if (p.Done) { <text>—</text> } else { <text>χρειάζονται περίπου <strong>@N(p.CallsNeededPerDay)</strong> κλήσεις / ημέρα (@R(p.CompletedPerCall) των κλήσεων γίνονται συνέντευξη)</text> }</td>
+            </tr>
+            <tr>
+                <th>Συνεντευκτές ανά ημέρα</th>
+                <td>@if (p.Done) { <text>—</text> } else { <text>χρειάζονται περίπου <strong>@p.AgentsNeeded</strong> για να τελειώσει στις @D(p.PlannedEnd)</text> }</td>
+            </tr>
+            <tr>
+                <th>Εκτιμώμενη λήξη</th>
+                <td>
+                    @if (p.Done) { <span class="badge ok">✓ Ο στόχος επιτεύχθηκε</span> }
+                    else if (p.ProjectedEnd is DateTime pe)
+                    {
+                        <text>@D(pe) με τον τρέχοντα ρυθμό </text>
+                        @if (p.DaysLate > 0) { <span class="badge err">! @p.DaysLate @(p.DaysLate == 1 ? "εργάσιμη" : "εργάσιμες") καθυστέρηση</span> }
+                        else if (p.DaysLate < 0) { <span class="badge ok">✓ @(-p.DaysLate) @(p.DaysLate == -1 ? "εργάσιμη" : "εργάσιμες") νωρίτερα</span> }
+                        else { <span class="badge ok">✓ Εντός χρόνου</span> }
+                    }
+                    else { <span class="muted">Θα υπολογιστεί μετά την πρώτη ολοκληρωμένη ημέρα.</span> }
+                </td>
+            </tr>
+            @if (g.AgentsAvailable is int avail && !p.Done)
+            {
+                <tr>
+                    <th>Με @avail διαθέσιμους συνεντευκτές</th>
+                    <td>λήξη περίπου @D(p.EndWithAvailableAgents!.Value)
+                        @if (p.EndWithAvailableAgents > p.PlannedEnd) { <span class="badge err">! μετά την προθεσμία</span> }
+                        else { <span class="badge ok">✓ εντός προθεσμίας</span> }</td>
+                </tr>
+            }
+        </tbody>
+    </table>
+</section>
+
 <div class="two-col">
+    <section class="card">
+        <h2>Αποτελέσματα κλήσεων</h2>
+        <table class="data">
+            <thead><tr><th>Αποτέλεσμα</th><th class="num">Σήμερα</th><th class="num">%</th><th class="num">Σύνολο</th><th class="num">%</th></tr></thead>
+            <tbody>
+                @foreach (var o in Model.Outcomes)
+                {
+                    <tr>
+                        <td>@CallOutcomes.Label(o.Status) @if (!CallOutcomes.IsAnswered(o.Status)) { <span class="tag">δεν απάντησε</span> }</td>
+                        <td class="num">@N(o.Today)</td>
+                        <td class="num">@P(DashboardModel.Rate(o.Today, Model.TodayCalls))</td>
+                        <td class="num">@N(o.Total)</td>
+                        <td class="num">@P(DashboardModel.Rate(o.Total, Model.TotalCalls))</td>
+                    </tr>
+                }
+                <tr class="total">
+                    <td>Σύνολο κλήσεων · απάντησαν</td>
+                    <td class="num">@N(Model.TodayCalls)</td>
+                    <td class="num">@P(DashboardModel.Rate(Model.TodayAnswered, Model.TodayCalls))</td>
+                    <td class="num">@N(Model.TotalCalls)</td>
+                    <td class="num">@P(DashboardModel.Rate(Model.TotalAnswered, Model.TotalCalls))</td>
+                </tr>
+            </tbody>
+        </table>
+    </section>
+
     <section class="card">
         <h2>Ολοκληρωμένες ανά ώρα – σήμερα</h2>
         <table class="bars">
@@ -55,43 +174,47 @@
                     var v = Model.TodayByHour[h];
                     <tr title="@h.ToString("00"):00–@h.ToString("00"):59 · @v ολοκληρωμένες">
                         <td class="nowrap">@h.ToString("00"):00</td>
-                        <td><div class="bar-cell"><span class="bar" style="width:@((100.0 * v / maxHour).ToString("0.##", System.Globalization.CultureInfo.InvariantCulture))%"></span><span class="bar-value">@v</span></div></td>
+                        <td><div class="bar-cell"><span class="bar" style="width:@((100.0 * v / maxHour).ToString("0.##", inv))%"></span><span class="bar-value">@v</span></div></td>
                     </tr>
                 }
             </tbody>
         </table>
     </section>
-
-    <section class="card">
-        <h2>Ανά ημέρα</h2>
-        @if (Model.Days.Count == 0)
-        {
-            <p class="muted">Δεν υπάρχουν ακόμη καταχωρήσεις.</p>
-        }
-        else
-        {
-            <table class="bars">
-                <thead><tr><th>Ημερομηνία</th><th>Ολοκληρωμένες</th><th class="num">Μη επιλέξιμοι</th><th class="num">Συνεντευκτές</th></tr></thead>
-                <tbody>
-                    @foreach (var d in Model.Days)
-                    {
-                        <tr title="@d.Day.ToString("dd/MM/yyyy") · @d.Completed ολοκληρωμένες">
-                            <td class="nowrap">@d.Day.ToString("ddd dd/MM", el)</td>
-                            <td><div class="bar-cell"><span class="bar" style="width:@((100.0 * d.Completed / maxDay).ToString("0.##", System.Globalization.CultureInfo.InvariantCulture))%"></span><span class="bar-value">@N(d.Completed)</span></div></td>
-                            <td class="num">@N(d.ScreenedOut)</td>
-                            <td class="num">@d.Agents</td>
-                        </tr>
-                    }
-                </tbody>
-            </table>
-        }
-    </section>
 </div>
+
+<section class="card">
+    <h2>Ανά ημέρα</h2>
+    @if (Model.Days.Count == 0)
+    {
+        <p class="muted">Δεν υπάρχουν ακόμη καταχωρήσεις.</p>
+    }
+    else
+    {
+        <table class="bars">
+            <thead><tr><th>Ημερομηνία</th><th>Ολοκληρωμένες</th><th class="num">Μη επιλέξιμοι</th><th class="num">Κλήσεις</th><th class="num">Απάντησαν</th><th class="num">Συνέντευξη / κλήση</th><th class="num">Συνεντευκτές</th></tr></thead>
+            <tbody>
+                @foreach (var d in Model.Days)
+                {
+                    <tr title="@d.Day.ToString("dd/MM/yyyy") · @d.Completed ολοκληρωμένες">
+                        <td class="nowrap">@d.Day.ToString("ddd dd/MM", el)</td>
+                        <td><div class="bar-cell"><span class="bar" style="width:@((100.0 * d.Completed / maxDay).ToString("0.##", inv))%"></span><span class="bar-value">@N(d.Completed)</span></div></td>
+                        <td class="num">@N(d.ScreenedOut)</td>
+                        <td class="num">@N(d.Calls)</td>
+                        <td class="num">@P(DashboardModel.Rate(d.Answered, d.Calls))</td>
+                        <td class="num">@P(DashboardModel.Rate(d.Completed, d.Calls))</td>
+                        <td class="num">@d.Agents</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    }
+</section>
 
 <section class="card">
     <div class="card-head">
         <h2>Ανά συνεντευκτή</h2>
         <div class="actions">
+            <a class="button secondary" href="/export/report.csv">Αναφορά απαντήσεων (CSV)</a>
             <a class="button secondary" href="/export/data.csv">Εξαγωγή δεδομένων (CSV)</a>
             <a class="button secondary" href="/export/codebook.csv">Κωδικολόγιο (CSV)</a>
         </div>
@@ -100,7 +223,7 @@
         <thead>
             <tr>
                 <th>Συνεντευκτής</th><th>Χρήστης</th>
-                <th class="num">Σήμερα ολοκλ.</th><th class="num">Σήμερα μη επιλ.</th>
+                <th class="num">Σήμερα κλήσεις</th><th class="num">Σήμερα απάντησαν</th><th class="num">Σήμερα ολοκλ.</th>
                 <th class="num">Σύνολο ολοκλ.</th><th>Τελευταία υποβολή</th>
             </tr>
         </thead>
@@ -110,15 +233,16 @@
                 <tr class="@(a.IsActive ? "" : "inactive")">
                     <td>@a.Name @if (!a.IsActive) { <span class="tag">ανενεργός</span> }</td>
                     <td>@a.Username</td>
+                    <td class="num">@N(a.TodayCalls)</td>
+                    <td class="num">@P(DashboardModel.Rate(a.TodayAnswered, a.TodayCalls))</td>
                     <td class="num">@N(a.TodayCompleted)</td>
-                    <td class="num">@N(a.TodayScreenedOut)</td>
                     <td class="num">@N(a.TotalCompleted)</td>
                     <td>@(a.Last?.ToString("dd/MM HH:mm") ?? "—")</td>
                 </tr>
             }
             @if (Model.Agents.Count == 0)
             {
-                <tr><td colspan="6" class="muted">Δεν υπάρχουν συνεντευκτές. Δημιουργήστε λογαριασμούς από τη σελίδα «Χρήστες».</td></tr>
+                <tr><td colspan="7" class="muted">Δεν υπάρχουν συνεντευκτές. Δημιουργήστε λογαριασμούς από τη σελίδα «Χρήστες».</td></tr>
             }
         </tbody>
     </table>

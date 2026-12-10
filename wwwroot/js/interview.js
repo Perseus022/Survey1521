@@ -119,6 +119,33 @@
         flash.hidden = false;
     }
 
+    function updateToday(data) {
+        document.getElementById('today-completed').textContent = data.todayCompleted;
+        document.getElementById('today-screened').textContent = data.todayScreenedOut;
+        document.getElementById('today-calls').textContent = data.todayCalls;
+        document.getElementById('today-answered').textContent =
+            data.todayCalls ? Math.round(100 * data.todayAnswered / data.todayCalls) : '—';
+    }
+
+    async function errorMessage(res) {
+        if (res.status === 401)
+            return 'Η σύνδεσή σας έληξε. Τίποτα ΔΕΝ αποθηκεύτηκε. Ανοίξτε τη σελίδα σύνδεσης σε νέα καρτέλα, συνδεθείτε, και δοκιμάστε ξανά εδώ.';
+        if (res.status === 400) {
+            const body = await res.json().catch(() => ({}));
+            return body.errors ? 'Δεν αποθηκεύτηκε: ' + body.errors.join(' ') : (body.detail || 'Δεν αποθηκεύτηκε.');
+        }
+        return `Δεν αποθηκεύτηκε (σφάλμα διακομιστή ${res.status}). Δοκιμάστε ξανά.`;
+    }
+
+    function post(body) {
+        return fetch('/api/interviews', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'RequestVerificationToken': form.dataset.token },
+            body: JSON.stringify(body),
+            credentials: 'same-origin',
+        });
+    }
+
     function resetForm() {
         form.reset();
         questions.forEach(q => { q.classList.remove('missing'); q.querySelector('.q-error').textContent = ''; });
@@ -168,17 +195,11 @@
         const original = submitBtn.textContent;
         submitBtn.textContent = 'Αποθήκευση…';
         try {
-            const res = await fetch('/api/interviews', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json', 'RequestVerificationToken': form.dataset.token },
-                body: JSON.stringify({ submissionKey, answers: collect() }),
-                credentials: 'same-origin',
-            });
+            const res = await post({ submissionKey, answers: collect() });
 
             if (res.ok) {
                 const data = await res.json();
-                document.getElementById('today-completed').textContent = data.todayCompleted;
-                document.getElementById('today-screened').textContent = data.todayScreenedOut;
+                updateToday(data);
                 resetForm();
                 showFlash(data.status === 'ScreenedOut'
                     ? `Καταχωρήθηκε ως μη επιλέξιμος (#${data.id}). Η φόρμα είναι έτοιμη για την επόμενη κλήση.`
@@ -186,16 +207,7 @@
                 return;
             }
 
-            let message;
-            if (res.status === 401) {
-                message = 'Η σύνδεσή σας έληξε. Οι απαντήσεις ΔΕΝ αποθηκεύτηκαν. Ανοίξτε τη σελίδα σύνδεσης σε νέα καρτέλα, συνδεθείτε, και πατήστε ξανά «Υποβολή» εδώ.';
-            } else if (res.status === 400) {
-                const body = await res.json().catch(() => ({}));
-                message = body.errors ? 'Η συνέντευξη δεν αποθηκεύτηκε: ' + body.errors.join(' ') : (body.detail || 'Η συνέντευξη δεν αποθηκεύτηκε.');
-            } else {
-                message = `Η συνέντευξη δεν αποθηκεύτηκε (σφάλμα διακομιστή ${res.status}). Οι απαντήσεις παραμένουν στη φόρμα – δοκιμάστε ξανά.`;
-            }
-            formErrors.textContent = message;
+            formErrors.textContent = (await errorMessage(res)) + ' Οι απαντήσεις παραμένουν στη φόρμα.';
             formErrors.hidden = false;
         } catch {
             formErrors.textContent = 'Δεν υπάρχει σύνδεση με τον διακομιστή. Οι απαντήσεις παραμένουν στη φόρμα – δοκιμάστε ξανά σε λίγο.';
@@ -206,6 +218,29 @@
             if (submitBtn.textContent === 'Αποθήκευση…') submitBtn.textContent = original;
         }
     });
+
+    // A call that did not become an interview: one click records its outcome and clears the form.
+    document.querySelectorAll('[data-outcome]').forEach(btn => btn.addEventListener('click', async () => {
+        if (busy) return;
+        const label = btn.textContent.trim();
+        if (dirty && !confirm(`Η φόρμα έχει απαντήσεις, που ΔΕΝ θα αποθηκευτούν.\nΝα καταχωρηθεί η κλήση ως «${label}»;`)) return;
+        busy = true;
+        const buttons = document.querySelectorAll('[data-outcome], #btn-submit');
+        buttons.forEach(b => { b.disabled = true; });
+        try {
+            const res = await post({ submissionKey, outcome: Number(btn.dataset.outcome) });
+            if (!res.ok) { showFlash(await errorMessage(res), 'error'); return; }
+            const data = await res.json();
+            updateToday(data);
+            resetForm();
+            showFlash(`Η κλήση καταχωρήθηκε: ${data.label} (#${data.id}). Έτοιμο για την επόμενη κλήση.`, 'ok');
+        } catch {
+            showFlash('Δεν υπάρχει σύνδεση με τον διακομιστή. Η κλήση δεν καταχωρήθηκε – δοκιμάστε ξανά σε λίγο.', 'error');
+        } finally {
+            busy = false;
+            buttons.forEach(b => { b.disabled = false; });
+        }
+    }));
 
     document.getElementById('btn-clear').addEventListener('click', () => {
         if (!dirty || confirm('Να διαγραφούν όλες οι απαντήσεις της φόρμας;')) {

@@ -20,10 +20,40 @@ public class AppUser
     public DateTime CreatedAt { get; set; }
 }
 
+/// <summary>Outcome of a call. 1–4: the participant answered the phone; 5–7: no contact.</summary>
 public enum InterviewStatus : byte
 {
     Completed = 1,
-    ScreenedOut = 2, // S1 = 2: no contact with 1521 in the last two months
+    ScreenedOut = 2,   // S1 = 2: no contact with 1521 in the last two months
+    Refused = 3,       // answered, did not want to take part
+    Interrupted = 4,   // answered, the interview stopped before the end (answers are not kept)
+    NoAnswer = 5,      // no answer or busy
+    Voicemail = 6,
+    InvalidNumber = 7, // wrong, disconnected or not existing number
+}
+
+public static class CallOutcomes
+{
+    public static bool IsAnswered(InterviewStatus s) => s is >= InterviewStatus.Completed and <= InterviewStatus.Interrupted;
+
+    /// <summary>Outcomes an agent records with a button, without questionnaire answers.</summary>
+    public static readonly InterviewStatus[] WithoutInterview =
+    {
+        InterviewStatus.NoAnswer, InterviewStatus.Voicemail, InterviewStatus.InvalidNumber,
+        InterviewStatus.Refused, InterviewStatus.Interrupted,
+    };
+
+    public static string Label(InterviewStatus s) => s switch
+    {
+        InterviewStatus.Completed => "Ολοκληρωμένη",
+        InterviewStatus.ScreenedOut => "Μη επιλέξιμος",
+        InterviewStatus.Refused => "Άρνηση",
+        InterviewStatus.Interrupted => "Διακοπή",
+        InterviewStatus.NoAnswer => "Δεν απαντά / κατειλημμένο",
+        InterviewStatus.Voicemail => "Τηλεφωνητής",
+        InterviewStatus.InvalidNumber => "Λάθος / ανενεργός αριθμός",
+        _ => s.ToString(),
+    };
 }
 
 public class Interview
@@ -49,14 +79,52 @@ public class InterviewAnswer
     public string? Text { get; set; }
 }
 
+/// <summary>Field goals set by the manager on the Settings page. A single row (Id = 1).</summary>
+public class SurveyGoal
+{
+    public int Id { get; set; }
+    public int TargetInterviews { get; set; }
+    /// <summary>Number of working days in the field period.</summary>
+    public int FieldDays { get; set; }
+    /// <summary>First field day; null = the day of the first submission.</summary>
+    public DateTime? StartDate { get; set; }
+    /// <summary>Working days per week: 7 = every day, 6 = Monday–Saturday, 5 = Monday–Friday.</summary>
+    public int WorkDaysPerWeek { get; set; } = 7;
+    /// <summary>Planning assumption: % of calls the participant answers.</summary>
+    public int AnswerRatePct { get; set; }
+    /// <summary>Planning assumption: % of answered calls that end in a completed interview.</summary>
+    public int CompletionOfAnsweredPct { get; set; }
+    /// <summary>Planning assumption: minutes per completed interview (dialling and wrap-up included).</summary>
+    public double InterviewMinutes { get; set; }
+    /// <summary>Planning assumption: minutes per answered call without an interview (refusal, not eligible).</summary>
+    public double AnsweredOtherMinutes { get; set; }
+    /// <summary>Planning assumption: minutes per call nobody answers.</summary>
+    public double UnansweredMinutes { get; set; }
+    /// <summary>Planning assumption: hours per agent per day actually spent calling.</summary>
+    public double AgentHoursPerDay { get; set; }
+    /// <summary>Optional: agents the manager expects to have per working day.</summary>
+    public int? AgentsAvailable { get; set; }
+    public DateTime UpdatedAt { get; set; }
+    public string? UpdatedBy { get; set; }
+}
+
 public class AppDb(DbContextOptions<AppDb> options) : DbContext(options)
 {
     public DbSet<AppUser> Users => Set<AppUser>();
     public DbSet<Interview> Interviews => Set<Interview>();
     public DbSet<InterviewAnswer> Answers => Set<InterviewAnswer>();
+    public DbSet<SurveyGoal> Goals => Set<SurveyGoal>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
+        b.Entity<SurveyGoal>(e =>
+        {
+            e.ToTable("SurveyGoals");
+            e.Property(x => x.Id).ValueGeneratedNever();
+            e.Property(x => x.StartDate).HasColumnType("date");
+            e.Property(x => x.UpdatedBy).HasMaxLength(50);
+        });
+
         b.Entity<AppUser>(e =>
         {
             e.HasIndex(x => x.Username).IsUnique();

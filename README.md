@@ -11,10 +11,12 @@ Managers follow progress live, see results per question and export the data.
 
 | Page | Who | What |
 |---|---|---|
-| `/Interview` | Agents (and managers) | The questionnaire on one page. Skip rules applied live, required questions checked, Submit saves and clears the form. Screener S1 = "No" saves the call as *not eligible*. |
-| `/Dashboard` | Managers | Completed vs 28,000, today vs the daily target, field day, per hour, per day, per agent. Refreshes every minute. |
+| `/Interview` | Agents (and managers) | One click records a call without an interview (no answer, voicemail, wrong number, refused, interrupted). The questionnaire on one page. Skip rules applied live, required questions checked, Submit saves and clears the form. Screener S1 = "No" saves the call as *not eligible*. |
+| `/Dashboard` | Managers | Completed vs the target, today vs the daily target, field day, calls and answered %, call outcomes, estimates (calls and agents needed per day, pace, projected finish date), per hour, per day, per agent. Refreshes every minute. |
+| `/Settings` | Managers | Goals: target, field days, start date, working days (all / Mon–Sat / Mon–Fri), expected answered %, % of answered calls that become interviews, minutes per call type, calling hours per agent, available agents. Shows the estimates live while typing; saved goals are used by the Dashboard. |
 | `/Results` | Managers | Frequency table for every question (completed interviews only). |
 | `/Users` | Managers | Create agents and managers, reset passwords, disable accounts. |
+| `/export/report.csv` | Managers | Readable report: one row per interview (date, time, agent, status), one column per question, answers as text. |
 | `/export/data.csv` | Managers | All interviews, one row each, with the questionnaire codes. |
 | `/export/codebook.csv` | Managers | Variable names, questions, codes and labels. |
 
@@ -69,8 +71,9 @@ Edit `C:\Survey1521\app\appsettings.json`:
 | Setting | Value |
 |---|---|
 | `ConnectionStrings:SurveyDb` | `Server=.\SQLEXPRESS;Database=Survey1521;Trusted_Connection=True;TrustServerCertificate=True;` |
-| `Survey:TargetInterviews` | `28000` |
-| `Survey:FieldDays` | `15` (the field period starts on the day of the first submission) |
+| `Survey:TargetInterviews` | `28000` (initial goal; the manager changes goals on the Στόχοι page) |
+| `Survey:FieldDays` | `15` working days (initial goal) |
+| `Survey:AnswerRatePct`, `CompletionOfAnsweredPct`, `InterviewMinutes`, `AnsweredOtherMinutes`, `UnansweredMinutes`, `AgentHoursPerDay` | `30`, `60`, `8`, `2`, `1`, `6` (initial call assumptions; changed on the Στόχοι page) |
 | `Survey:TimeZone` | `Europe/Athens` |
 | `Seed:AdminPassword` | Password of the first manager account `admin`. Used only on the very first start. **Remove it from the file afterwards.** If left empty, a random password is written once to the application log. |
 | `DataProtectionKeysPath` | Folder for the sign-in keys, e.g. `C:\Survey1521\keys` (empty = `App_Data\keys` inside the app folder). |
