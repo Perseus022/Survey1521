@@ -16,6 +16,7 @@ Managers follow progress live, see results per question and export the data.
 | `/Settings` | Managers | Goals: target, field days, start date, working days (all / Mon–Sat / Mon–Fri), expected answered %, % of answered calls that become interviews, minutes per call type, calling hours per agent, available agents. Shows the estimates live while typing; saved goals are used by the Dashboard. |
 | `/Results` | Managers | Frequency table for every question (completed interviews only). |
 | `/Users` | Managers | Create agents and managers, reset passwords, disable accounts. |
+| `/TrialData` | Managers | Delete the trial submissions before go-live: all calls up to and including a chosen day, after a preview and typing ΔΙΑΓΡΑΦΗ. Users and goals stay. Linked from the Στόχοι page. |
 | `/export/report.csv` | Managers | Readable report: one row per interview (date, time, agent, status), one column per question, answers as text. |
 | `/export/data.csv` | Managers | All interviews, one row each, with the questionnaire codes. |
 | `/export/codebook.csv` | Managers | Variable names, questions, codes and labels. |
@@ -104,10 +105,19 @@ To see startup errors, set `stdoutLogEnabled="true"` in `web.config` and create 
 
 - [ ] Test interviews from 2–3 agent PCs, including the "not eligible" path and every skip rule (A4→A5, B1→B2, Γ1→Γ2/Γ3/Γ4, Δ4→Δ5).
 - [ ] Manager checks the dashboard and opens the CSV export in Excel.
-- [ ] Delete the test data: `DELETE FROM InterviewAnswers; DELETE FROM Interviews;` (users stay).
+- [ ] Take a backup, then delete the test data on the Στόχοι page → *Διαγραφή δοκιμαστικών δεδομένων* (users and goals stay). If the Start date on the Στόχοι page was set for the trial, clear or correct it.
 - [ ] Backup task runs and a restore has been tested.
 - [ ] `Seed:AdminPassword` removed from `appsettings.json`.
 - [ ] VM snapshot taken.
+
+## Continuous integration and deployment
+
+- **CI:** `.github/workflows/ci.yml` builds the app on GitHub for every push to `main` and every pull request.
+- **CD (pull-based, on the server):** `deploy/Deploy-Survey1521.ps1` runs every 5 minutes from the scheduled task *Survey1521 deploy*. When `main` has a new commit whose CI passed, it builds it, takes the site offline for a few seconds (`app_offline.htm`), copies the new files, keeps `App_Data`, `logs` and `appsettings.Production.json`, checks that `/Login` answers, and restores the previous files if it does not. Nothing on the internet connects to the server; the server only reads the repository.
+- Install the task once, as the Windows user that deploys (no administrator rights needed if that user can write to the site folder): `powershell -NoProfile -ExecutionPolicy Bypass -File deploy\Install-DeployTask.ps1`. It runs while that user is signed in. Remove it with `-Remove`.
+- Log, last deployed commit and the last 5 backups: `%LOCALAPPDATA%\Survey1521-deploy`. Redeploy by hand with `deploy\Deploy-Survey1521.ps1 -Force`.
+- An agent who submits during the few seconds offline sees "Δεν αποθηκεύτηκε… Δοκιμάστε ξανά" and the answers stay in the form; pressing Submit again saves them once.
+- Database changes: the app creates missing tables at startup (see `InitializeDatabaseAsync`). Take a database backup before deploying a commit that changes tables.
 
 ## Development
 

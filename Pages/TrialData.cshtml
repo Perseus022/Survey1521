@@ -1,0 +1,80 @@
+@page
+@model TrialDataModel
+@{
+    ViewData["Title"] = "Δοκιμαστικά δεδομένα";
+    var el = System.Globalization.CultureInfo.GetCultureInfo("el-GR");
+    var s = Model.Selected;
+}
+
+<div class="page-head">
+    <h1>Διαγραφή δοκιμαστικών δεδομένων</h1>
+    <div class="muted">Πριν ξεκινήσει η έρευνα, διαγράψτε τις υποβολές της δοκιμής. Διαγράφονται οι κλήσεις και οι απαντήσεις τους· οι χρήστες και οι στόχοι μένουν όπως είναι.</div>
+</div>
+
+@if (Model.Message is not null)
+{
+    <div class="flash ok">@Model.Message</div>
+}
+@if (Model.Error is not null)
+{
+    <div class="flash error">@Model.Error</div>
+}
+
+<div class="two-col">
+    <section class="card">
+        <h2>1. Επιλέξτε έως ποια ημέρα</h2>
+        <p class="muted small">Διαγράφονται <strong>όλες</strong> οι υποβολές από την αρχή έως και την ημέρα που επιλέγετε, όλων των συνεντευκτών. Η διαγραφή δεν αναιρείται: αν δεν είστε σίγουροι, ζητήστε πρώτα αντίγραφο ασφαλείας της βάσης.</p>
+        <form method="get" class="inline-form">
+            <label>Έως και
+                <input asp-for="UpTo" type="date" required />
+            </label>
+            <button type="submit" class="secondary">Έλεγχος</button>
+        </form>
+
+        @if (s is not null)
+        {
+            <div class="trial-check">
+                @if (s.Calls == 0)
+                {
+                    <p>Δεν υπάρχουν υποβολές έως και @Model.UpTo!.Value.ToString("dd/MM/yyyy"). Δεν υπάρχει κάτι για διαγραφή.</p>
+                }
+                else
+                {
+                    <h2>2. Επιβεβαίωση</h2>
+                    <p>Θα διαγραφούν <strong>@s.Calls.ToString("N0", el)</strong> υποβολές (από αυτές <strong>@s.Completed.ToString("N0", el)</strong> ολοκληρωμένες συνεντεύξεις),
+                       από @s.First!.Value.ToString("dd/MM/yyyy HH:mm") έως @s.Last!.Value.ToString("dd/MM/yyyy HH:mm").</p>
+                    <form method="post" asp-page-handler="Delete" class="inline-form">
+                        <input type="hidden" asp-for="UpTo" />
+                        <input type="hidden" name="expectedCalls" value="@s.Calls" />
+                        <label>Γράψτε «@TrialDataModel.ConfirmWord» για επιβεβαίωση
+                            <input name="confirm" required autocomplete="off" />
+                        </label>
+                        <button type="submit" class="primary danger">Οριστική διαγραφή</button>
+                    </form>
+                }
+            </div>
+        }
+    </section>
+
+    <section class="card">
+        <h2>Υποβολές ανά ημέρα (@Model.TotalCalls.ToString("N0", el))</h2>
+        @if (Model.Days.Count == 0)
+        {
+            <p class="muted">Δεν υπάρχουν υποβολές.</p>
+        }
+        else
+        {
+            <table class="data">
+                <thead><tr><th>Ημέρα</th><th class="num">Κλήσεις</th><th class="num">Ολοκληρωμένες</th></tr></thead>
+                <tbody>
+                    @foreach (var d in Model.Days)
+                    {
+                        <tr><td>@d.Day.ToString("ddd dd/MM/yyyy", el)</td><td class="num">@d.Calls.ToString("N0", el)</td><td class="num">@d.Completed.ToString("N0", el)</td></tr>
+                    }
+                </tbody>
+            </table>
+        }
+    </section>
+</div>
+
+<p><a href="/Settings">← Πίσω στους στόχους</a></p>

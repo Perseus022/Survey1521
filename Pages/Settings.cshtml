@@ -103,6 +103,12 @@
     </section>
 </div>
 
+<section class="card danger-zone">
+    <h2>Πριν την έναρξη της έρευνας</h2>
+    <p class="muted small">Μετά τη δοκιμή, διαγράψτε τις δοκιμαστικές υποβολές ώστε η πρόοδος και τα αποτελέσματα να ξεκινούν από το μηδέν.</p>
+    <a class="button secondary" href="/TrialData">Διαγραφή δοκιμαστικών δεδομένων…</a>
+</section>
+
 @section Scripts {
     <script id="initial-plan" type="application/json">@Html.Raw(System.Text.Json.JsonSerializer.Serialize(new {
         projected = p.ProjectedEnd is DateTime pe ? D(pe) : null,

@@ -69,6 +69,7 @@ builder.Services.AddRazorPages(o =>
     o.Conventions.AuthorizePage("/Results", "Manager");
     o.Conventions.AuthorizePage("/Users", "Manager");
     o.Conventions.AuthorizePage("/Settings", "Manager");
+    o.Conventions.AuthorizePage("/TrialData", "Manager");
 });
 builder.Services.AddAntiforgery(o => o.HeaderName = "RequestVerificationToken");
 

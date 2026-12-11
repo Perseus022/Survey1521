@@ -67,6 +67,8 @@ button, .button {
 button.primary { background: var(--accent); color: #fff; }
 button.primary:hover { background: #183f80; }
 button.primary.warn { background: var(--warn); }
+button.primary.danger { background: var(--err); }
+button.primary.danger:hover { background: #8f1c13; }
 button.primary:disabled { opacity: .6; cursor: wait; }
 button.secondary, .button.secondary { background: #fff; color: var(--accent); border-color: #b9c6dc; }
 button.secondary:hover, .button.secondary:hover { background: var(--accent-soft); }
@@ -181,3 +183,7 @@ tr.inactive td { color: var(--muted); }
 .goals-actions { display: flex; gap: .5rem; margin-top: 1.25rem; align-items: center; }
 .data tr.total td { font-weight: 600; border-top: 1px solid var(--line); }
 .goals-sub { margin: 1.5rem 0 .2rem; }
+
+/* Trial data page */
+.trial-check { margin-top: 1rem; padding-top: 1rem; border-top: 1px solid var(--line); }
+.card.danger-zone { border-color: #f5c2c0; }
