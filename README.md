@@ -11,7 +11,7 @@ Managers follow progress live, see results per question and export the data.
 
 | Page | Who | What |
 |---|---|---|
-| `/Interview` | Agents (and managers) | One click records a call without an interview (no answer, voicemail, wrong number, refused, interrupted). The questionnaire on one page. Skip rules applied live, required questions checked, Submit saves and clears the form. Screener S1 = "No" saves the call as *not eligible*. |
+| `/Interview` | Agents (and managers) | One click records a call without an interview (no answer, voicemail, wrong number, refused, interrupted). The questionnaire on one page. Skip rules applied live, required questions checked, Submit saves and clears the form. Screener S1 = "No" saves the call as *not eligible*. While questions are unanswered the button reads *Υποβολή ημιτελούς συνέντευξης* (orange); after a warning the interview is saved as *partial* (status 4) with the answers given. |
 | `/Dashboard` | Managers | Completed vs the target, today vs the daily target, field day, calls and answered %, call outcomes, estimates (calls and agents needed per day, pace, projected finish date), per hour, per day, per agent. Refreshes every minute. |
 | `/Settings` | Managers | Goals: target, field days, start date, working days (all / Mon–Sat / Mon–Fri), expected answered %, % of answered calls that become interviews, minutes per call type, calling hours per agent, available agents. Shows the estimates live while typing; saved goals are used by the Dashboard. |
 | `/Results` | Managers | Frequency table for every question (completed interviews only). |
@@ -21,7 +21,7 @@ Managers follow progress live, see results per question and export the data.
 | `/export/data.csv` | Managers | All interviews, one row each, with the questionnaire codes. |
 | `/export/codebook.csv` | Managers | Variable names, questions, codes and labels. |
 
-What is stored per interview: agent, submission date and time, status (1 = completed, 2 = not eligible) and the answers.
+What is stored per interview: agent, submission date and time, status (1 = completed, 2 = not eligible, 4 = partial / interrupted) and the answers. The exports include partial interviews (status 4 with answers); the Results page counts completed interviews only.
 No participant name or phone number is stored.
 
 Data notes:

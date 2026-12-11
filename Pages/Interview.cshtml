@@ -119,6 +119,17 @@
     </div>
 </form>
 
+<dialog id="partial-dialog" class="modal warn-modal" aria-labelledby="partial-title" aria-describedby="partial-text">
+    <h2 id="partial-title"><span class="modal-icon" aria-hidden="true">!</span> Η συνέντευξη δεν έχει ολοκληρωθεί</h2>
+    <p id="partial-text"></p>
+    <ul id="partial-list" class="partial-list"></ul>
+    <p>Θέλετε να την αποθηκεύσετε ως <strong>ημιτελή</strong> με τις απαντήσεις που έχουν δοθεί;</p>
+    <div class="modal-actions">
+        <button type="button" class="secondary" data-answer="no" autofocus>Επιστροφή στη συνέντευξη</button>
+        <button type="button" class="primary warn" data-answer="yes">Αποθήκευση ως ημιτελής</button>
+    </div>
+</dialog>
+
 @section Scripts {
     <script src="~/js/interview.js" asp-append-version="true"></script>
 }

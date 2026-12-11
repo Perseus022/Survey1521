@@ -62,12 +62,24 @@
         for (const s of sections) {
             s.hidden = s.dataset.screener !== 'true' && !Array.from(s.querySelectorAll('.q')).some(q => !q.hidden);
         }
-        const screenedOut = screenerValue() === '2';
-        submitBtn.textContent = screenedOut ? 'Καταχώρηση: μη επιλέξιμος – τέλος συνέντευξης' : 'Υποβολή συνέντευξης';
-        submitBtn.classList.toggle('warn', screenedOut);
+        updateSubmitButton();
     }
 
-    function answered(q) {
+    // Applicable questions still without a valid answer.
+    function unanswered() {
+        return questions.filter(q => !q.hidden && answered(q, false));
+    }
+
+    // Orange "partial" button for as long as the interview is not finished.
+    function updateSubmitButton() {
+        const screenedOut = screenerValue() === '2';
+        const partial = !screenedOut && unanswered().length > 0;
+        submitBtn.textContent = screenedOut ? 'Καταχώρηση: μη επιλέξιμος – τέλος συνέντευξης'
+            : partial ? 'Υποβολή ημιτελούς συνέντευξης' : 'Υποβολή συνέντευξης';
+        submitBtn.classList.toggle('warn', screenedOut || partial);
+    }
+
+    function answered(q, mark = true) {
         const name = q.dataset.var;
         switch (q.dataset.type) {
             case 'Single': {
@@ -81,7 +93,7 @@
             case 'Grid': {
                 const missing = Array.from(q.querySelectorAll('tr[data-item]'))
                     .filter(tr => !tr.querySelector('input:checked'));
-                q.querySelectorAll('tr[data-item]').forEach(tr => tr.classList.toggle('missing-row', missing.includes(tr)));
+                if (mark) q.querySelectorAll('tr[data-item]').forEach(tr => tr.classList.toggle('missing-row', missing.includes(tr)));
                 return missing.length ? `Λείπουν ${missing.length} απαντήσεις` : null;
             }
             case 'Open':
@@ -111,6 +123,33 @@
             (answers[el.name] ||= []).push(v);
         }
         return answers;
+    }
+
+    // Modal warning before a partial save. Resolves true only for "Αποθήκευση ως ημιτελής".
+    function askPartial(missing) {
+        const dialog = document.getElementById('partial-dialog');
+        const n = missing.length;
+        dialog.querySelector('#partial-text').textContent =
+            `${n === 1 ? 'Μία ερώτηση δεν έχει' : n + ' ερωτήσεις δεν έχουν'} απαντηθεί (σημειώνονται με κόκκινο στη φόρμα):`;
+        const list = dialog.querySelector('#partial-list');
+        list.replaceChildren(...missing.map(q => {
+            const li = document.createElement('li');
+            li.textContent = `${q.dataset.label} – ${q.querySelector('.q-text').textContent.trim()}`;
+            return li;
+        }));
+        return new Promise(resolve => {
+            const done = answer => {
+                dialog.removeEventListener('close', onClose);
+                dialog.querySelectorAll('[data-answer]').forEach(b => { b.onclick = null; });
+                if (dialog.open) dialog.close();
+                resolve(answer);
+            };
+            const onClose = () => done(false); // Esc
+            dialog.addEventListener('close', onClose);
+            dialog.querySelectorAll('[data-answer]').forEach(b => { b.onclick = () => done(b.dataset.answer === 'yes'); });
+            dialog.showModal();
+            dialog.querySelector('[data-answer="no"]').focus();
+        });
     }
 
     function showFlash(text, kind) {
@@ -175,7 +214,7 @@
         }
         if (!formErrors.hidden && !form.querySelector('.q.missing')) formErrors.hidden = true;
     });
-    form.addEventListener('input', () => { dirty = true; });
+    form.addEventListener('input', () => { dirty = true; updateSubmitButton(); });
 
     form.addEventListener('submit', async e => {
         e.preventDefault();
@@ -183,11 +222,22 @@
         formErrors.hidden = true;
 
         const firstMissing = validate();
+        let partial = false;
         if (firstMissing) {
             firstMissing.scrollIntoView({ behavior: 'smooth', block: 'center' });
-            formErrors.textContent = 'Υπάρχουν αναπάντητες ερωτήσεις (σημειώνονται με κόκκινο).';
+            if (!screenerValue()) {
+                formErrors.textContent = 'Απαντήστε πρώτα την ερώτηση S1.';
+                formErrors.hidden = false;
+                return;
+            }
+            const missing = unanswered();
+            formErrors.textContent = `Η συνέντευξη δεν έχει ολοκληρωθεί: ${missing.length} ${missing.length === 1 ? 'ερώτηση' : 'ερωτήσεις'} χωρίς απάντηση (σημειώνονται με κόκκινο).`;
             formErrors.hidden = false;
-            return;
+            busy = true; // no second submit while the warning is open
+            const save = await askPartial(missing);
+            busy = false;
+            if (!save) { firstMissing.scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
+            partial = true;
         }
 
         busy = true;
@@ -195,7 +245,7 @@
         const original = submitBtn.textContent;
         submitBtn.textContent = 'Αποθήκευση…';
         try {
-            const res = await post({ submissionKey, answers: collect() });
+            const res = await post({ submissionKey, answers: collect(), partial });
 
             if (res.ok) {
                 const data = await res.json();
@@ -203,6 +253,8 @@
                 resetForm();
                 showFlash(data.status === 'ScreenedOut'
                     ? `Καταχωρήθηκε ως μη επιλέξιμος (#${data.id}). Η φόρμα είναι έτοιμη για την επόμενη κλήση.`
+                    : data.status === 'Interrupted'
+                    ? `Η ημιτελής συνέντευξη #${data.id} αποθηκεύτηκε με τις απαντήσεις που δόθηκαν. Η φόρμα είναι έτοιμη για την επόμενη κλήση.`
                     : `Η συνέντευξη #${data.id} αποθηκεύτηκε. Η φόρμα είναι έτοιμη για την επόμενη κλήση.`, 'ok');
                 return;
             }
@@ -223,7 +275,7 @@
     document.querySelectorAll('[data-outcome]').forEach(btn => btn.addEventListener('click', async () => {
         if (busy) return;
         const label = btn.textContent.trim();
-        if (dirty && !confirm(`Η φόρμα έχει απαντήσεις, που ΔΕΝ θα αποθηκευτούν.\nΝα καταχωρηθεί η κλήση ως «${label}»;`)) return;
+        if (dirty && !confirm(`Η φόρμα έχει απαντήσεις, που ΔΕΝ θα αποθηκευτούν.\n(Για να κρατηθούν, πατήστε «Ακύρωση» και μετά «Υποβολή ημιτελούς συνέντευξης».)\n\nΝα καταχωρηθεί η κλήση ως «${label}» χωρίς τις απαντήσεις;`)) return;
         busy = true;
         const buttons = document.querySelectorAll('[data-outcome], #btn-submit');
         buttons.forEach(b => { b.disabled = true; });

@@ -49,9 +49,10 @@ public static class Exports
             new[] { "ID", "ΗΜΕΡΟΜΗΝΙΑ", "ΩΡΑ", "ΣΥΝΕΝΤΕΥΚΤΗΣ", "ΚΑΤΑΣΤΑΣΗ" }.Concat(columns.Select(c => Csv(c.Header)))));
 
         var agents = await db.Users.AsNoTracking().ToDictionaryAsync(u => u.Id, u => u.Username);
-        // Only calls that reached the questionnaire; the other call outcomes are on the Dashboard.
+        // Only calls that reached the questionnaire (partial interviews included); the other call outcomes are on the Dashboard.
         var interviews = await db.Interviews.AsNoTracking()
-            .Where(i => i.Status == InterviewStatus.Completed || i.Status == InterviewStatus.ScreenedOut)
+            .Where(i => i.Status == InterviewStatus.Completed || i.Status == InterviewStatus.ScreenedOut
+                        || (i.Status == InterviewStatus.Interrupted && db.Answers.Any(a => a.InterviewId == i.Id)))
             .OrderBy(i => i.Id)
             .Select(i => new { i.Id, i.AgentId, i.SubmittedAt, i.Status }).ToListAsync();
 
@@ -90,7 +91,12 @@ public static class Exports
               .Append(i.SubmittedAt.ToString("dd/MM/yyyy")).Append(Sep)
               .Append(i.SubmittedAt.ToString("HH:mm")).Append(Sep)
               .Append(Csv(agents.GetValueOrDefault(i.AgentId, i.AgentId.ToString()))).Append(Sep)
-              .Append(i.Status == InterviewStatus.Completed ? "Ολοκληρωμένη" : "Μη επιλέξιμος");
+              .Append(i.Status switch
+              {
+                  InterviewStatus.Completed => "Ολοκληρωμένη",
+                  InterviewStatus.ScreenedOut => "Μη επιλέξιμος",
+                  _ => "Ημιτελής",
+              });
 
             foreach (var c in columns)
             {
@@ -119,9 +125,10 @@ public static class Exports
             new[] { "ID", "AGENT", "SUBMITTED_AT", "STATUS" }.Concat(columns.Select(c => c.Column))));
 
         var agents = await db.Users.AsNoTracking().ToDictionaryAsync(u => u.Id, u => u.Username);
-        // Only calls that reached the questionnaire; the other call outcomes are on the Dashboard.
+        // Only calls that reached the questionnaire (partial interviews included); the other call outcomes are on the Dashboard.
         var interviews = await db.Interviews.AsNoTracking()
-            .Where(i => i.Status == InterviewStatus.Completed || i.Status == InterviewStatus.ScreenedOut)
+            .Where(i => i.Status == InterviewStatus.Completed || i.Status == InterviewStatus.ScreenedOut
+                        || (i.Status == InterviewStatus.Interrupted && db.Answers.Any(a => a.InterviewId == i.Id)))
             .OrderBy(i => i.Id)
             .Select(i => new { i.Id, i.AgentId, i.SubmittedAt, i.Status }).ToListAsync();
 
@@ -182,6 +189,7 @@ public static class Exports
         Row("SUBMITTED_AT", "", "Ημερομηνία και ώρα υποβολής", "", "");
         Row("STATUS", "", "Κατάσταση", "1", "Ολοκληρωμένη συνέντευξη");
         Row("STATUS", "", "Κατάσταση", "2", "Μη επιλέξιμος (S1 = Όχι)");
+        Row("STATUS", "", "Κατάσταση", "4", "Ημιτελής συνέντευξη (διακόπηκε· κρατήθηκαν οι απαντήσεις που δόθηκαν)");
 
         foreach (var c in Questionnaire.Columns())
         {
@@ -203,7 +211,7 @@ public static class Exports
             }
         }
         sb.AppendLine();
-        sb.AppendLine(Csv("Κενό κελί = η ερώτηση δεν αφορούσε τον ερωτώμενο (δρομολόγηση) ή δεν απαντήθηκε (μόνο για Ε1)."));
+        sb.AppendLine(Csv("Κενό κελί = η ερώτηση δεν αφορούσε τον ερωτώμενο (δρομολόγηση), δεν απαντήθηκε (μόνο για Ε1) ή η συνέντευξη έμεινε ημιτελής (STATUS = 4)."));
 
         var bytes = Encoding.UTF8.GetPreamble().Concat(Encoding.UTF8.GetBytes(sb.ToString())).ToArray();
         return Results.File(bytes, "text/csv; charset=utf-8", "1521_survey_codebook.csv");

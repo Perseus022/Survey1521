@@ -187,3 +187,13 @@ tr.inactive td { color: var(--muted); }
 /* Trial data page */
 .trial-check { margin-top: 1rem; padding-top: 1rem; border-top: 1px solid var(--line); }
 .card.danger-zone { border-color: #f5c2c0; }
+
+/* Warning before saving a partial interview */
+dialog.modal { border: 0; border-radius: var(--radius); padding: 1.4rem 1.6rem; max-width: 520px; width: calc(100% - 2rem); box-shadow: 0 12px 40px rgba(16, 24, 40, .3); color: var(--text); }
+dialog.modal::backdrop { background: rgba(16, 24, 40, .55); }
+dialog.warn-modal { border-top: 6px solid var(--warn); }
+dialog.modal h2 { display: flex; align-items: center; gap: .6rem; font-size: 1.15rem; color: var(--warn); }
+.modal-icon { display: inline-grid; place-items: center; width: 1.8rem; height: 1.8rem; border-radius: 50%; background: var(--warn); color: #fff; font-weight: 700; flex: none; }
+.partial-list { max-height: 9.5rem; overflow-y: auto; margin: .25rem 0 .75rem; padding: .5rem .75rem .5rem 1.75rem; background: #fff6ed; border: 1px solid #f9dbaf; border-radius: 6px; font-size: .9rem; }
+.modal-actions { display: flex; justify-content: flex-end; gap: .6rem; flex-wrap: wrap; margin-top: 1rem; }
+.modal-actions button { font-size: 1rem; padding: .6rem 1.1rem; }

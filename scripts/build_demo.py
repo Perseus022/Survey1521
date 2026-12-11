@@ -25,8 +25,8 @@ TEXT = {
         "banner": "Demo of the agent screen – it works like the real application, but nothing is sent or saved.",
         "title": "5. Try the survey yourself",
         "intro": "Below is the agent's screen from the application. Click through it as an agent would: answer "
-                 "<b>S1 = Ναι</b> to start, try different answers to see the skip rules, press <b>Υποβολή</b> with questions missing "
-                 "to see the checks, and submit to see the form clear for the next call. The buttons under <b>«Κλήση χωρίς συνέντευξη»</b> record a call "
+                 "<b>S1 = Ναι</b> to start, try different answers to see the skip rules, press the orange <b>Υποβολή ημιτελούς συνέντευξης</b> "
+                 "with questions missing to see the warning (a partial interview can still be saved with the answers given), and submit to see the form clear for the next call. The buttons under <b>«Κλήση χωρίς συνέντευξη»</b> record a call "
                  "that did not become an interview (no answer, voicemail, wrong number, refused, interrupted) with one click. After each submit you can open "
                  "<i>“Show what would be saved”</i> to see the codes that would be stored. <b>Nothing is saved anywhere.</b>",
         "open": "Open the demo in a full window", "frame": "Survey demo",
@@ -36,8 +36,8 @@ TEXT = {
         "banner": "Επίδειξη της οθόνης του συνεντευκτή – λειτουργεί όπως η πραγματική εφαρμογή, αλλά τίποτα δεν αποστέλλεται ούτε αποθηκεύεται.",
         "title": "5. Δοκιμάστε την έρευνα",
         "intro": "Παρακάτω είναι η οθόνη του συνεντευκτή από την εφαρμογή. Συμπληρώστε τη όπως θα έκανε ένας συνεντευκτής: απαντήστε "
-                 "<b>S1 = Ναι</b> για να ξεκινήσετε, δοκιμάστε διαφορετικές απαντήσεις για να δείτε τη δρομολόγηση, πατήστε <b>Υποβολή</b> "
-                 "με αναπάντητες ερωτήσεις για να δείτε τους ελέγχους, και υποβάλετε για να δείτε τη φόρμα να καθαρίζει για την επόμενη κλήση. "
+                 "<b>S1 = Ναι</b> για να ξεκινήσετε, δοκιμάστε διαφορετικές απαντήσεις για να δείτε τη δρομολόγηση, πατήστε το πορτοκαλί <b>Υποβολή ημιτελούς συνέντευξης</b> "
+                 "με αναπάντητες ερωτήσεις για να δείτε την προειδοποίηση (μια ημιτελής συνέντευξη μπορεί να αποθηκευτεί με όσες απαντήσεις δόθηκαν), και υποβάλετε για να δείτε τη φόρμα να καθαρίζει για την επόμενη κλήση. "
                  "Τα κουμπιά «Κλήση χωρίς συνέντευξη» καταγράφουν με ένα κλικ μια κλήση που δεν έγινε συνέντευξη (δεν απαντά, τηλεφωνητής, "
                  "λάθος αριθμός, άρνηση, διακοπή). "
                  "Μετά από κάθε υποβολή μπορείτε να ανοίξετε το <i>«Εμφάνιση του τι θα αποθηκευόταν»</i> για να δείτε τους κωδικούς που θα "
@@ -87,9 +87,9 @@ stub = r"""
       if (body.outcome <= 4) answered++;
     } else {
       const a = body.answers;
-      out = (a.S1 || [])[0] === '2' ? 'ScreenedOut' : 'Completed';
-      label = out === 'Completed' ? 'Ολοκληρωμένη' : 'Μη επιλέξιμος';
-      out === 'Completed' ? completed++ : screened++;
+      out = (a.S1 || [])[0] === '2' ? 'ScreenedOut' : body.partial ? 'Interrupted' : 'Completed';
+      label = { Completed: 'Ολοκληρωμένη', ScreenedOut: 'Μη επιλέξιμος', Interrupted: 'Ημιτελής' }[out];
+      if (out === 'Completed') completed++; else if (out === 'ScreenedOut') screened++;
       answered++;
       setTimeout(() => showRecord(id, a), 30);
     }

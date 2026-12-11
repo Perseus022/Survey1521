@@ -26,7 +26,7 @@ public enum InterviewStatus : byte
     Completed = 1,
     ScreenedOut = 2,   // S1 = 2: no contact with 1521 in the last two months
     Refused = 3,       // answered, did not want to take part
-    Interrupted = 4,   // answered, the interview stopped before the end (answers are not kept)
+    Interrupted = 4,   // answered, the interview stopped before the end: without answers (button) or a partial interview with its answers
     NoAnswer = 5,      // no answer or busy
     Voicemail = 6,
     InvalidNumber = 7, // wrong, disconnected or not existing number

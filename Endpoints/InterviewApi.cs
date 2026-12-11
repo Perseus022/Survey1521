@@ -7,7 +7,8 @@ using Survey1521.Survey;
 namespace Survey1521.Endpoints;
 
 /// <param name="Outcome">Set for a call without an interview (5 = no answer … 3 = refused); the answers are then ignored.</param>
-public record SubmitInterviewRequest(Guid SubmissionKey, Dictionary<string, string[]>? Answers, int? Outcome = null);
+/// <param name="Partial">The agent confirmed saving an unfinished interview: it is kept as Interrupted with its answers.</param>
+public record SubmitInterviewRequest(Guid SubmissionKey, Dictionary<string, string[]>? Answers, int? Outcome = null, bool Partial = false);
 
 public static class InterviewApi
 {
@@ -36,7 +37,7 @@ public static class InterviewApi
         Interview interview;
         if (request.Outcome is int outcome)
         {
-            // A call without an interview: only the outcome is kept, never partial answers.
+            // A call recorded with an outcome button: only the outcome is kept, without answers.
             if (!CallOutcomes.WithoutInterview.Contains((InterviewStatus)outcome))
                 return Results.BadRequest(new { errors = new[] { "Μη έγκυρο αποτέλεσμα κλήσης." } });
             interview = new Interview
@@ -49,7 +50,7 @@ public static class InterviewApi
         }
         else
         {
-            var result = AnswerValidator.Validate(request.Answers);
+            var result = AnswerValidator.Validate(request.Answers, request.Partial);
             if (!result.IsValid)
                 return Results.BadRequest(new { errors = result.Errors });
 
