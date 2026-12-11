@@ -211,7 +211,7 @@ public static class Exports
             }
         }
         sb.AppendLine();
-        sb.AppendLine(Csv("Κενό κελί = η ερώτηση δεν αφορούσε τον ερωτώμενο (δρομολόγηση), δεν απαντήθηκε (μόνο για Ε1) ή η συνέντευξη έμεινε ημιτελής (STATUS = 4)."));
+        sb.AppendLine(Csv("Κενό κελί = η ερώτηση δεν αφορούσε τον ερωτώμενο (δρομολόγηση) ή η συνέντευξη έμεινε ημιτελής (STATUS = 4)."));
 
         var bytes = Encoding.UTF8.GetPreamble().Concat(Encoding.UTF8.GetBytes(sb.ToString())).ToArray();
         return Results.File(bytes, "text/csv; charset=utf-8", "1521_survey_codebook.csv");

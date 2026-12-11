@@ -27,7 +27,7 @@ No participant name or phone number is stored.
 Data notes:
 - Codes are exactly those of the questionnaire, including its different "ΔΓ/ΔΑ" codes (4, 6, 99, 5, 3 depending on the question).
 - Variables: Greek section letters are exported as A, B, C (= Γ), D (= Δ), E, F. A2 is exported as A2_1 … A2_99 (1 = mentioned, 0 = not mentioned). D1 as D1_1 … D1_9. Γ4 "Άλλο" text as C4_OTH.
-- Empty cell = question did not apply to this respondent (skip rule), or E1 left blank.
+- Empty cell = question did not apply to this respondent (skip rule), or the interview was saved unfinished (STATUS = 4).
 - The CSV uses `;` and UTF-8, so it opens directly in Excel with Greek settings. In SPSS: *File → Import Data → CSV*, delimiter semicolon.
 
 ## 1. Server preparation (IT)
