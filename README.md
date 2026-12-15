@@ -112,6 +112,29 @@ To see startup errors, set `stdoutLogEnabled="true"` in `web.config` and create 
 - [ ] `Seed:AdminPassword` removed from `appsettings.json`.
 - [ ] VM snapshot taken.
 
+## 8. Updating to a new version
+
+The new package has the same layout: `Survey1521\app`, `Survey1521\scripts`, `README.md`. Unzip it to a temporary folder, e.g. `C:\Temp\Survey1521`. Do it outside calling hours if possible: the site is offline for about a minute.
+
+1. **Back up** the database and the current app folder:
+   ```powershell
+   powershell -NoProfile -ExecutionPolicy Bypass -File C:\Survey1521\scripts\backup-db.ps1 -Instance ".\SQLEXPRESS" -Database Survey1521 -LocalDir "D:\SurveyBackup"
+   robocopy C:\Survey1521\app "C:\Survey1521\app_backup_$(Get-Date -Format yyyyMMdd)" /E
+   ```
+2. **Take the site offline:** copy any small HTML file into `C:\Survey1521\app` as `app_offline.htm` (or stop the `Survey1521` site in IIS Manager). IIS then releases the application files. An agent who submits during this time sees "Δεν αποθηκεύτηκε… Δοκιμάστε ξανά" and the answers stay in the form.
+3. **Copy the new files over the old ones**, keeping your own `appsettings.json`:
+   ```powershell
+   robocopy C:\Temp\Survey1521\app C:\Survey1521\app /E /XF appsettings.json app_offline.htm
+   robocopy C:\Temp\Survey1521\scripts C:\Survey1521\scripts /E
+   ```
+   - robocopy exit codes below 8 mean success.
+   - Do **not** delete the app folder first and do not use `/MIR`: `App_Data` (sign-in keys) and `logs` are not in the package and must stay.
+   - Do **not** copy the package's `appsettings.json`: it has the original settings and the first admin password, not your connection string and goals.
+4. **Bring the site back:** delete `C:\Survey1521\app\app_offline.htm` (or start the site again).
+5. **Check:** the site opens, a manager can sign in, the Dashboard shows the existing interviews.
+
+The application adds any new tables or columns itself at startup; the backup from step 1 is the way back. To roll back the files, copy `app_backup_<date>` back the same way.
+
 ## Continuous integration and deployment
 
 - **CI:** `.github/workflows/ci.yml` builds the app on GitHub for every push to `main` and every pull request.
