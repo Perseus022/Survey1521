@@ -19,6 +19,7 @@ Managers follow progress live, see results per question and export the data.
 | `/TrialData` | Managers | Delete the trial submissions before go-live: all calls up to and including a chosen day, after a preview and typing ΔΙΑΓΡΑΦΗ. Users and goals stay. Linked from the Στόχοι page. |
 | `/export/report.csv` | Managers | Readable report: one row per interview (date, time, agent, status), one column per question, answers as text. |
 | `/export/data.csv` | Managers | All interviews, one row each, with the questionnaire codes. |
+| `/export/data.sav` | Managers | The same data as an SPSS file, ready to open: question texts as variable labels, answer codes with their value labels, SUBMITTED_AT as an SPSS date-time. |
 | `/export/codebook.csv` | Managers | Variable names, questions, codes and labels. |
 
 What is stored per interview: agent, submission date and time, status (1 = completed, 2 = not eligible, 4 = partial / interrupted) and the answers. The exports include partial interviews (status 4 with answers); the Results page counts completed interviews only.
@@ -28,7 +29,8 @@ Data notes:
 - Codes are exactly those of the questionnaire, including its different "ΔΓ/ΔΑ" codes (4, 6, 99, 5, 3 depending on the question).
 - Variables: Greek section letters are exported as A, B, C (= Γ), D (= Δ), E, F. A2 is exported as A2_1 … A2_99 (1 = mentioned, 0 = not mentioned). D1 as D1_1 … D1_9. Γ4 "Άλλο" text as C4_OTH.
 - Empty cell = question did not apply to this respondent (skip rule), or the interview was saved unfinished (STATUS = 4).
-- The CSV uses `;` and UTF-8, so it opens directly in Excel with Greek settings. In SPSS: *File → Import Data → CSV*, delimiter semicolon.
+- The CSV uses `;` and UTF-8, so it opens directly in Excel with Greek settings.
+- For SPSS use `data.sav` (*File → Open → Data*). It is UTF-8 (SPSS 16 or later). Variable labels are limited to 255 bytes by the SPSS format, so long question texts are shortened there; the full texts are in the codebook.
 
 ## 1. Server preparation (IT)
 
